@@ -16,6 +16,8 @@ local DEFAULT_SETTINGS = {
     mainsOnly = false,
     sort = {},
     raidFilter = { online = false, mains = false },
+    bankView = "log",
+    bankSort = {},
 }
 
 local function ApplyDefaults(target, defaults)
@@ -108,6 +110,7 @@ function DB:Init()
     db.mains = db.mains or {}
     db.guildLogs = db.guildLogs or {}
     db.raidPlans = db.raidPlans or {}
+    db.bankLogs = db.bankLogs or {}
     KR.db = db
 end
 
@@ -257,12 +260,22 @@ function DB:IsMyCharacter(name)
     return KR.IsMe(name)
 end
 
+local function OfficerLink(m, g)
+    g = g or DB:GetGuild()
+    return g and g.links and g.links[m.name]
+end
+
 function DB:MainOf(m, g)
     if m.main then return m.main end
-    g = g or self:GetGuild()
-    local link = g and g.links and g.links[m.name]
-    if link and link.main ~= "" then return link.main, link.by end
+    local link = OfficerLink(m, g)
+    if link and link.main ~= "" and link.main ~= m.name then return link.main, link.by end
     return nil
+end
+
+function DB:MarkedMainBy(m)
+    if m.main then return nil end
+    local link = OfficerLink(m)
+    return link and link.main == m.name and link.by or nil
 end
 
 function DB:GetAlts(mainName)

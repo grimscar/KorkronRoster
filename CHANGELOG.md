@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.11.0
+- New **Guild Bank** tab for officers (Hearth-Caller and up), also `/kr bank`: the guild bank's item and gold logs, kept for good. Whenever anyone running the addon opens the guild bank, it copies every log they can see (no need to click the log buttons) and shares it with the guild, so the history keeps growing after the game drops old lines.
+- Four views: **Log** (every line, newest first), **People** (the items and gold each person put in and took out, and when they last did), **Items** (how much of each item went in and out, and who put in and took the most) and **Days** (each day's totals).
+- Filter by person, item, items or gold (put in, taken out, moved), bank tab and dates: Today, Yesterday, the last 7 or 30 days, this month, last month, or your own From and To dates with hours. Click a name, an item or a day to see just its lines, or click any number in People, Items or Days to see every line behind it (a person's Items out, say, lists each thing they took out). The filters stay on as you switch views, so you can narrow down further or clear one to see more.
+- The game only keeps the newest lines of each bank log (about 25), so a busy tab can lose lines if nobody with the addon opens the bank in time. The Log marks those spots. Times are to the nearest hour, because that's all the game gives.
+- Officers who were offline catch up on the last 30 days of lines the next time they're online at the same time as a guildmate who has them.
+- The window is a little wider to fit the new tab.
+- Officers can now **mark a character as a main**, even one with no alts: in **Choose a Main** on its player card, pick the character itself (it's at the top of the list). The card then says "Main character (set by ...)", so you can tell who has already been checked. Guildmates on 2.10.0 don't see these marks until they update.
+- Fixed: an enchant work order done through the trade window now completes on the requester's side too. Before, the requester had to press **Confirm Received** by hand.
+
 ## 2.10.0
 - New **Raid Planner** tab (`/kr raids`): the Guild Master's raid line-ups for 10, 20 or 40 players. Each plan is a board with a column per role (Tank, Off Tank, Melee DPS, Ranged DPS, Healer): the raid at the top of each column, that role's bench below. The Guild Master drags guild members from the list on the left (by class, highest level first) into place, or right-clicks a name to move it, and can keep, copy, rename and delete as many plans as they like.
 - The count at the top turns red when a plan has more people in the raid than its size, and a red **!** marks two characters of the same player in the same raid.

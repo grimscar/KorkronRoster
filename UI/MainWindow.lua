@@ -7,7 +7,7 @@ UI.Main = Main
 local TOP = Style.TOP
 local ROW_HEIGHT = 20
 local MAX_COLUMNS = 8
-local FRAME_WIDTH = 1060
+local FRAME_WIDTH = 1154
 local TAB_WIDTH = 90
 local CLASS_COORDS = KR.CLASS_ICON_TCOORDS
 
@@ -575,11 +575,20 @@ local TABS = {
         id = "RAIDS", label = "Raid Planner", title = "Raid Planner",
         pane = UI.RaidPlanner,
     },
+    {
+        id = "BANK", label = "Guild Bank", title = "Guild Bank History",
+        pane = UI.GuildBank,
+        officers = true,
+    },
 }
+
+local function Shown(tab)
+    return not tab.officers or KR.GuildBank.CanView()
+end
 
 local function CurrentTab()
     for _, t in ipairs(TABS) do
-        if t.id == KR.db.settings.tab then return t end
+        if t.id == KR.db.settings.tab and Shown(t) then return t end
     end
     return TABS[1]
 end
@@ -677,9 +686,14 @@ local function UpdateHeaders()
             hdr:Hide()
         end
     end
+    local lastShown
     for _, btn in ipairs(tabButtons) do
-        Style.SetButtonKind(btn, btn.tabId == tab.id)
+        local shown = Shown(btn.tab)
+        btn:SetShown(shown)
+        if shown then lastShown = btn end
+        Style.SetButtonKind(btn, btn.tab == tab)
     end
+    frame.search:SetPoint("LEFT", lastShown, "RIGHT", 12, 0)
     frame.mainsOnly:SetShown(tab.rosterTools and true or false)
     frame.mainsOnly.label:SetShown(tab.rosterTools and true or false)
     frame.inactivity:SetShown(tab.rosterTools and true or false)
@@ -716,7 +730,9 @@ function Main:Refresh()
     UpdateHeaders()
     UpdateStatus()
     list:SetShown(not tab.pane)
-    UI.RaidPlanner:SetShown(tab.pane == UI.RaidPlanner)
+    for _, t in ipairs(TABS) do
+        if t.pane then t.pane:SetShown(t == tab) end
+    end
     if tab.pane then
         tab.pane:Refresh()
         return
@@ -782,7 +798,7 @@ local function Build()
             btn:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, TOP)
         end
         btn:SetText(tab.label)
-        btn.tabId = tab.id
+        btn.tab = tab
         btn:SetScript("OnClick", function() Main:SelectTab(tab.id) end)
         tabButtons[#tabButtons + 1] = btn
         prev = btn
@@ -872,6 +888,7 @@ local function Build()
     list:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, TOP - 54)
     list:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 30)
     UI.RaidPlanner:Attach(frame)
+    UI.GuildBank:Attach(frame)
 
     frame.status = frame:CreateFontString(nil, "OVERLAY", "KorkronRosterFontHighlightSmall")
     frame.status:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 11)

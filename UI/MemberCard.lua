@@ -136,7 +136,7 @@ local function Build()
             GameTooltip:AddLine("Pick which of your characters is your main. Your other characters in this guild then show up as \"Alt (Main)\" for everyone.", 1, 1, 1, true)
             GameTooltip:AddLine("Only characters you have logged into with Kor'kron Roster are listed.", 0.7, 0.7, 0.7, true)
         elseif self.mode == "officer" then
-            GameTooltip:AddLine("Pick which character this one is an alt of. Everyone with Kor'kron Roster sees it, so you can link players who don't run the addon.", 1, 1, 1, true)
+            GameTooltip:AddLine("Pick which character this one is an alt of, or this character itself if it's the main. Everyone with Kor'kron Roster sees it, so you can link players who don't run the addon.", 1, 1, 1, true)
             GameTooltip:AddLine("If the player picks a main themselves, their own pick counts.", 0.7, 0.7, 0.7, true)
         else
             GameTooltip:AddLine("They picked their main in Kor'kron Roster themselves, so their own pick counts.", 1, 1, 1, true)
@@ -225,6 +225,7 @@ function Card:Refresh()
     end
 
     local main, by = KR.DB:MainOf(m)
+    local markedBy = KR.DB:MarkedMainBy(m)
     local alts = KR.DB:GetAlts(main or m.name)
     local lines = {}
     if main then
@@ -234,16 +235,17 @@ function Card:Refresh()
             if alt.name ~= m.name then others[#others + 1] = UI.ColoredName(alt) end
         end
         if #others > 0 then lines[#lines + 1] = "Other alts: " .. table.concat(others, ", ") end
-    elseif #alts > 0 then
+    elseif #alts > 0 or markedBy then
         local names = {}
         for i, alt in ipairs(alts) do names[i] = UI.ColoredName(alt) end
-        lines[#lines + 1] = "Main character. Alts: " .. table.concat(names, ", ")
+        lines[#lines + 1] = "Main character" .. (markedBy and (" |cff9d9d9d(set by " .. markedBy .. ")|r") or "")
+        lines[#lines + 1] = #names > 0 and ("Alts: " .. table.concat(names, ", ")) or "|cff9d9d9dNo alts linked.|r"
     else
         lines[#lines + 1] = "|cff9d9d9dNo alts linked.|r"
     end
     frame.family:SetText(table.concat(lines, "\n"))
 
-    ShowPicker(m, main)
+    ShowPicker(m, main or (markedBy and m.name))
     frame.viewMain:SetShown(not KR.DB:IsMyCharacter(m.name) and main ~= nil and KR.DB:GetMember(main) ~= nil)
 
     local shown = 0

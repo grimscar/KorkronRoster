@@ -10,6 +10,7 @@ local function PrintHelp()
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/kr find <text>|r - search the guild's recipes")
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/kr orders|r - work orders: request crafts from the guild, or claim one")
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/kr raids|r - raid planner: who's tanking, healing and on the bench")
+    DEFAULT_CHAT_FRAME:AddMessage(c .. "/kr bank|r - guild bank history: who put in and took out what, and when (officers)")
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/kr sync|r - share your data and request the guild's")
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/kr options|r - open the options panel")
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/kr minimap|r - show or hide the minimap button")
@@ -79,6 +80,12 @@ local function HandleCommand(msg)
         KR.UI.Main:Show("ORDERS")
     elseif cmd == "raids" or cmd == "raid" then
         KR.UI.Main:Show("RAIDS")
+    elseif cmd == "bank" or cmd == "gbank" then
+        if KR.GuildBank.CanView() then
+            KR.UI.Main:Show("BANK")
+        else
+            KR:Print("The guild bank history is for officers.")
+        end
     elseif cmd == "sync" then
         KR.Roster:Request()
         if KR.Sync:RequestAll() then

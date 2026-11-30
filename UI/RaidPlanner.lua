@@ -7,7 +7,7 @@ UI.RaidPlanner = Planner
 
 local ROW = 18
 local POOL_W = 190
-local COL_W = 162
+local COL_W = 180
 local COL_GAP = 6
 local BENCH_H = ROW * 5
 local HEAD_Y = -32

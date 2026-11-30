@@ -238,6 +238,10 @@ function UI.SetCell(cell, align, text, icon, coords)
     cell.text:SetText(text or "")
 end
 
+function UI.HourText(at)
+    return (string.gsub(string.lower(date("%m/%d/%y ~%I%p", at)), "~0", "~"))
+end
+
 function UI.ClassName(classTag)
     local names = LOCALIZED_CLASS_NAMES_MALE
     return (names and names[classTag]) or (classTag and (classTag:sub(1, 1) .. classTag:sub(2):lower())) or ""

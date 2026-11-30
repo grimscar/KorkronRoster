@@ -16,10 +16,6 @@ local ACTION = {
 
 local frame, list
 
-local function When(at)
-    return (string.gsub(string.lower(date("%m/%d/%y ~%I%p", at)), "~0", "~"))
-end
-
 local function Describe(e)
     local text = UI.PersonText(e.name) .. " " .. ACTION[e.kind]
     if e.rank then text = text .. " to |cffffffff" .. e.rank .. "|r" end
@@ -48,7 +44,7 @@ end
 
 local function UpdateRow(row, item)
     row.item = item
-    row.when:SetText(When(item.at))
+    row.when:SetText(UI.HourText(item.at))
     row.text:SetText(Describe(item))
 end
 

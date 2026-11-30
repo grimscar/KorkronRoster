@@ -17,7 +17,9 @@ local function Choose(main)
     local m = member
     frame:Hide()
     if not KR.Links.Set(m, main) then return end
-    if main then
+    if main == m.name then
+        KR:Print("|cffffd100%s|r is marked as a main for everyone with Kor'kron Roster.", m.name)
+    elseif main then
         KR:Print("|cffffd100%s|r is now an alt of |cffffd100%s|r for everyone with Kor'kron Roster.", m.name, main)
     else
         KR:Print("|cffffd100%s|r has no main set by an officer now.", m.name)
@@ -48,7 +50,8 @@ end
 
 local function UpdateRow(row, m)
     row.member = m
-    row.text:SetText(UI.ColoredName(m) .. "  |cff9d9d9d" .. (m.level or "?") .. "|r")
+    row.text:SetText(UI.ColoredName(m) .. "  |cff9d9d9d" .. (m.level or "?") .. "|r"
+        .. (m == member and "  |cffffd100(it's the main)|r" or ""))
 end
 
 local function Build()
@@ -115,7 +118,7 @@ function Picker:Open(m)
     if not m or not KR.Links.CanSet(m) then return end
     if not frame then Build() end
     member = m
-    frame.question:SetText("Which character is |cffffd100" .. m.name .. "|r an alt of? Only characters that aren't alts themselves are listed.")
+    frame.question:SetText("Which character is |cffffd100" .. m.name .. "|r an alt of? If it's the main, pick it at the top.")
     frame:ClearAllPoints()
     if KorkronMemberCard and KorkronMemberCard:IsShown() then
         frame:SetPoint("TOPLEFT", KorkronMemberCard, "TOPRIGHT", 4, 0)

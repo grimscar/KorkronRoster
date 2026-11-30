@@ -26,7 +26,7 @@ local function Decode(msg)
     local _, char, main, stamp, by = strsplit("^", msg)
     char, by, stamp = KR.NameKey(char), KR.NameKey(by), tonumber(stamp)
     local mainKey = KR.NameKey(main)
-    if not (char and by and stamp) or (main ~= "" and not mainKey) or mainKey == char then return nil end
+    if not (char and by and stamp) or (main ~= "" and not mainKey) then return nil end
     return char, { main = mainKey or "", stamp = stamp, by = by }
 end
 
@@ -55,11 +55,12 @@ function Links.Choices(m)
         if name ~= m.name and not KR.DB:MainOf(other, g) then out[#out + 1] = other end
     end
     table.sort(out, function(a, b) return a.name < b.name end)
+    table.insert(out, 1, m)
     return out
 end
 
 function Links.Set(m, main)
-    if not Links.CanSet(m) or main == m.name then return false end
+    if not Links.CanSet(m) then return false end
     local book = Book()
     local old = book[m.name]
     local link = { main = main or "", by = KR.PlayerName(), stamp = math.max(Now(), old and old.stamp + 1 or 0) }

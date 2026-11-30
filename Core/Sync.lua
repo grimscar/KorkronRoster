@@ -93,6 +93,7 @@ function Sync:RequestAll()
     KR.WorkOrders.Request()
     KR.Links.Request()
     KR.RaidPlans.Request()
+    KR.GuildBank.Request()
     return true
 end
 

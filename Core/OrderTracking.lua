@@ -108,7 +108,7 @@ local function NoteTrade()
         Add(got, GetTradeTargetItemLink(i), select(3, GetTradeTargetItemInfo(i)))
     end
     given.enchant = select(6, GetTradeTargetItemInfo(ENCHANT_SLOT))
-    got.enchant = select(6, GetTradePlayerItemInfo(ENCHANT_SLOT))
+    got.enchant = select(5, GetTradePlayerItemInfo(ENCHANT_SLOT))
     trade.given, trade.got = given, got
 end
 

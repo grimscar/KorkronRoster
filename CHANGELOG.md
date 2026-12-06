@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.12.0
+- **Pop out raid plans:** the new **Pop out** button on the Raid Planner tab opens the plan you're looking at in its own window. Pop out as many as you like to see your plans side by side.
+- Each window is a full board for its plan, with its own member list, search and filters. The list only leaves out who's already in that window's plan, so the same player can be in all of them: drag them in from each window's own list.
+- Move a window by dragging its title and resize it from its bottom-right corner; the role columns stretch or shrink to fit. Each window opens in the same place, at the same size and with the same filters, next time.
+- Renaming a plan renames its window, and deleting a plan closes it. Everyone can pop plans out; only the Guild Master can change them, as on the tab.
+
 ## 2.11.0
 - New **Guild Bank** tab for officers (Hearth-Caller and up), also `/kr bank`: the guild bank's item and gold logs, kept for good. Whenever anyone running the addon opens the guild bank, it copies every log they can see (no need to click the log buttons) and shares it with the guild, so the history keeps growing after the game drops old lines.
 - Four views: **Log** (every line, newest first), **People** (the items and gold each person put in and took out, and when they last did), **Items** (how much of each item went in and out, and who put in and took the most) and **Days** (each day's totals).

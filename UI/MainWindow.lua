@@ -772,12 +772,7 @@ local function Build()
     frame:SetPoint("CENTER")
     frame:SetMovable(true)
     frame:SetResizable(true)
-    if frame.SetResizeBounds then
-        frame:SetResizeBounds(FRAME_WIDTH, 300, FRAME_WIDTH, 1000)
-    else
-        frame:SetMinResize(FRAME_WIDTH, 300)
-        frame:SetMaxResize(FRAME_WIDTH, 1000)
-    end
+    UI.SetResizeBounds(frame, FRAME_WIDTH, 300, FRAME_WIDTH, 1000)
     frame:SetClampedToScreen(true)
     frame:EnableMouse(true)
     frame:RegisterForDrag("LeftButton")
@@ -956,14 +951,7 @@ local function Build()
     guildLog:SetScript("OnLeave", function() GameTooltip:Hide() end)
     frame.guildLog = guildLog
 
-    local grip = CreateFrame("Button", nil, frame)
-    grip:SetSize(16, 16)
-    grip:SetPoint("BOTTOMRIGHT", -4, 4)
-    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-    grip:SetScript("OnMouseDown", function() frame:StartSizing("BOTTOM") end)
-    grip:SetScript("OnMouseUp", function() frame:StopMovingOrSizing() end)
+    UI.SizeGrip(frame, "BOTTOM")
 
     frame:SetScript("OnShow", function()
         offline:SetChecked(KR.db.settings.showOffline)

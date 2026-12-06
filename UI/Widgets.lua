@@ -94,6 +94,29 @@ function UI.MakePopup(frame)
     frame:HookScript("OnShow", function(self) self:Raise() end)
 end
 
+function UI.SetResizeBounds(frame, minWidth, minHeight, maxWidth, maxHeight)
+    if frame.SetResizeBounds then
+        frame:SetResizeBounds(minWidth, minHeight, maxWidth, maxHeight)
+    else
+        frame:SetMinResize(minWidth, minHeight)
+        frame:SetMaxResize(maxWidth, maxHeight)
+    end
+end
+
+function UI.SizeGrip(frame, sizing, onDone)
+    local grip = CreateFrame("Button", nil, frame)
+    grip:SetSize(16, 16)
+    grip:SetPoint("BOTTOMRIGHT", -4, 4)
+    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    grip:SetScript("OnMouseDown", function() frame:StartSizing(sizing) end)
+    grip:SetScript("OnMouseUp", function()
+        frame:StopMovingOrSizing()
+        if onDone then onDone(frame) end
+    end)
+end
+
 function UI.Button(parent, width, height)
     local btn = CreateFrame("Button", nil, parent)
     btn:SetSize(width, height or 22)

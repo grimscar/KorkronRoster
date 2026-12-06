@@ -16,6 +16,7 @@ local DEFAULT_SETTINGS = {
     mainsOnly = false,
     sort = {},
     raidFilter = { online = false, mains = false },
+    raidWindows = {},
     bankView = "log",
     bankSort = {},
 }

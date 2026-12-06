@@ -7,19 +7,17 @@ UI.RaidPlanner = Planner
 
 local ROW = 18
 local POOL_W = 190
-local COL_W = 180
 local COL_GAP = 6
 local BENCH_H = ROW * 5
 local HEAD_Y = -32
 local LIST_TOP = -50
 local POOL_TOP = -122
+local GHOST_W = 158
 
-local pane, ghost
-local zones = {}
-local plan
-local clashes = {}
-local drag
-local poolSearch = ""
+local Board = {}
+Board.__index = Board
+
+local tab, ghost, drag
 
 local function Lower(s)
     return string.lower(s or "")
@@ -43,13 +41,8 @@ local function HideTip()
     GameTooltip:Hide()
 end
 
-local function Select(p)
-    KR.db.settings.raidPlan = p and p.id or nil
-    Planner:Refresh()
-end
-
-local function ZoneUnderCursor()
-    for _, z in ipairs(zones) do
+local function ZoneUnderCursor(board)
+    for _, z in ipairs(board.zones) do
         if z.list:IsMouseOver() then return z end
     end
 end
@@ -61,17 +54,18 @@ local function NameUnderCursor(list)
 end
 
 local function EndDrag()
+    for _, z in ipairs(drag.board.zones) do z.list.glow:Hide() end
     drag = nil
     ghost:Hide()
-    for _, z in ipairs(zones) do z.list.glow:Hide() end
 end
 
 local function Drop()
-    local name = drag
-    if not name then return end
-    local z = ZoneUnderCursor()
+    if not drag then return end
+    local board, name = drag.board, drag.name
+    local z = ZoneUnderCursor(board)
     local before = z and not z.pool and NameUnderCursor(z.list)
     EndDrag()
+    local plan = board.plan
     if not z or not plan then return end
     if z.pool then
         RaidPlans.Remove(plan, name)
@@ -81,7 +75,7 @@ local function Drop()
 end
 
 local function ShowMoveMenu(row)
-    local name = row.name
+    local plan, name = row.board.plan, row.name
     local spot = RaidPlans.Spot(plan, name)
     local options = { { header = name } }
     for _, r in ipairs(RaidPlans.ROLES) do
@@ -103,6 +97,7 @@ local function ShowMoveMenu(row)
 end
 
 local function CardTooltip(row)
+    local board = row.board
     local m = KR.DB:GetMember(row.name)
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     if m then
@@ -119,10 +114,10 @@ local function CardTooltip(row)
         GameTooltip:AddLine(row.name, 0.6, 0.6, 0.6)
         GameTooltip:AddLine("No longer in the guild", 0.88, 0.38, 0.31)
     end
-    if clashes[row.name] then
-        GameTooltip:AddLine("The same player as " .. clashes[row.name] .. ", also in this raid", 0.88, 0.38, 0.31, true)
+    if board.clashes[row.name] then
+        GameTooltip:AddLine("The same player as " .. board.clashes[row.name] .. ", also in this raid", 0.88, 0.38, 0.31, true)
     end
-    if plan and RaidPlans.CanEdit() then GameTooltip:AddLine("Drag to a role, or right-click to move", 0, 1, 0) end
+    if board.plan and RaidPlans.CanEdit() then GameTooltip:AddLine("Drag to a role, or right-click to move", 0, 1, 0) end
     if m then GameTooltip:AddLine("Click for player card", 0, 1, 0) end
     GameTooltip:Show()
 end
@@ -130,7 +125,7 @@ end
 local function CardClick(row, button)
     if row.dragged then return end
     if button == "RightButton" then
-        if plan and RaidPlans.CanEdit() then ShowMoveMenu(row) end
+        if row.board.plan and RaidPlans.CanEdit() then ShowMoveMenu(row) end
     else
         local m = KR.DB:GetMember(row.name)
         if m then UI.MemberCard:Open(m) end
@@ -139,6 +134,7 @@ end
 
 local function CreateCard(list)
     local row = CreateFrame("Button", nil, list)
+    row.board = list.board
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row:RegisterForDrag("LeftButton")
     local hl = row:CreateTexture(nil, "HIGHLIGHT")
@@ -156,9 +152,9 @@ local function CreateCard(list)
     row.text:SetWordWrap(false)
     row:SetScript("OnMouseDown", function(self) self.dragged = false end)
     row:SetScript("OnDragStart", function(self)
-        if not plan or not RaidPlans.CanEdit() then return end
+        if not self.board.plan or not RaidPlans.CanEdit() then return end
         self.dragged = true
-        drag = self.name
+        drag = { board = self.board, name = self.name }
         GameTooltip:Hide()
         ghost.text:SetText(self.text:GetText())
         ghost:Show()
@@ -175,12 +171,37 @@ local function UpdateCard(row, name)
     row.name = name
     row.text:SetText(m and ("|cff" .. KR.ClassColorHex(m.class) .. name .. "|r") or ("|cff808080" .. name .. "|r"))
     row.level:SetText(m and (m.level or 0) > 0 and m.level or "")
-    row.warn:SetShown(clashes[name] ~= nil)
+    row.warn:SetShown(row.board.clashes[name] ~= nil)
     row:SetAlpha((m and m.online) and 1 or 0.55)
 end
 
-local function Zone(name, role, bench, pool)
-    local list = UI.CreateList(pane, name, ROW, CreateCard, UpdateCard)
+local function BuildGhost()
+    ghost = CreateFrame("Frame", nil, UIParent)
+    ghost:SetFrameStrata("TOOLTIP")
+    ghost:SetSize(GHOST_W, ROW)
+    ghost.bg = ghost:CreateTexture(nil, "BACKGROUND")
+    ghost.bg:SetAllPoints()
+    ghost.bg:SetColorTexture(0.1, 0.08, 0.07, 0.9)
+    ghost.text = Label(ghost, "KorkronRosterFontHighlightSmall")
+    ghost.text:SetPoint("LEFT", 6, 0)
+    ghost:Hide()
+    ghost:SetScript("OnUpdate", function(self)
+        if not IsMouseButtonDown("LeftButton") then
+            KR.Safe(Drop)
+            return
+        end
+        local x, y = GetCursorPosition()
+        local scale = UIParent:GetEffectiveScale()
+        self:ClearAllPoints()
+        self:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / scale, y / scale)
+        local over = ZoneUnderCursor(drag.board)
+        for _, z in ipairs(drag.board.zones) do z.list.glow:SetShown(z == over) end
+    end)
+end
+
+function Board:Zone(name, role, bench, pool)
+    local list = UI.CreateList(self.pane, name, ROW, CreateCard, UpdateCard)
+    list.board = self
     list.bg = list:CreateTexture(nil, "BACKGROUND")
     list.bg:SetAllPoints()
     list.bg:SetColorTexture(0.04, 0.04, 0.04, 0.7)
@@ -190,17 +211,17 @@ local function Zone(name, role, bench, pool)
     list.glow:SetColorTexture(gold[1], gold[2], gold[3], 0.15)
     list.glow:Hide()
     local z = { list = list, role = role, bench = bench, pool = pool }
-    zones[#zones + 1] = z
+    self.zones[#self.zones + 1] = z
     return z
 end
 
-local function PoolItems(placed)
-    local f = KR.db.settings.raidFilter
+function Board:PoolItems(placed)
+    local f, search = self.filter, self.search
     local g = KR.DB:GetGuild()
     local out = {}
     for name, m in KR.DB:IterateMembers() do
         if not placed[name]
-            and (poolSearch == "" or string.find(Lower(name), poolSearch, 1, true))
+            and (search == "" or string.find(Lower(name), search, 1, true))
             and (not f.class or m.class == f.class)
             and (not f.online or m.online)
             and (not f.mains or not KR.DB:MainOf(m, g)) then
@@ -217,17 +238,8 @@ local function PoolItems(placed)
     return out
 end
 
-local function ShowPlanMenu(anchor)
-    local options = {}
-    for _, p in ipairs(RaidPlans.List()) do
-        options[#options + 1] = { label = p.name .. " |cff9d9d9d(" .. p.size .. ")|r", id = p.id, selected = p == plan }
-    end
-    if #options == 0 then options[1] = { header = "No raid plans yet" } end
-    UI.ShowMenu(anchor, options, function(opt) Select(RaidPlans.Get(opt.id)) end, 220)
-end
-
-local function ShowClassMenu(anchor)
-    local f = KR.db.settings.raidFilter
+function Board:ShowClassMenu(anchor)
+    local f = self.filter
     local seen, classes = {}, {}
     for _, m in KR.DB:IterateMembers() do
         if m.class and not seen[m.class] then
@@ -242,38 +254,231 @@ local function ShowClassMenu(anchor)
     end
     UI.ShowMenu(anchor, options, function(opt)
         f.class = opt.class
-        Planner:Refresh()
+        self:Refresh()
     end, POOL_W - 12)
 end
 
+function Board:BuildTop()
+    local pane = self.pane
+    pane.sizeLabel = Label(pane, "KorkronRosterFontNormalSmall", "Size:")
+    pane.sizeLabel:SetPoint("LEFT", pane, "TOPLEFT", 2, -11)
+    pane.sizes = {}
+    local prev = pane.sizeLabel
+    for _, size in ipairs(RaidPlans.SIZES) do
+        local btn = UI.Button(pane, 38)
+        btn:SetPoint("LEFT", prev, "RIGHT", 4, 0)
+        btn:SetText(size)
+        btn.size = size
+        btn:SetScript("OnClick", function() if self.plan then KR.Safe(RaidPlans.SetSize, self.plan, size) end end)
+        pane.sizes[#pane.sizes + 1] = btn
+        prev = btn
+    end
+    pane.count = Label(pane, "KorkronRosterFontHighlightSmall")
+    pane.count:SetPoint("LEFT", prev, "RIGHT", 12, 0)
+
+    pane.note = Label(pane, "KorkronRosterFontDisableSmall")
+    pane.note:SetPoint("RIGHT", pane, "TOPRIGHT", -4, -11)
+    pane.note:SetJustifyH("RIGHT")
+end
+
+function Board:FilterCheck(key, text, x, tip)
+    local check = UI.CheckButton(self.pane)
+    check:SetPoint("TOPLEFT", x, -96)
+    check.label = Label(check, "KorkronRosterFontNormalSmall", text)
+    check.label:SetPoint("LEFT", check, "RIGHT", 2, 0)
+    check:SetScript("OnClick", function(box)
+        self.filter[key] = box:GetChecked() and true or false
+        self:Refresh()
+    end)
+    check:SetScript("OnEnter", function(box) Tip(box, text, tip) end)
+    check:SetScript("OnLeave", HideTip)
+    return check
+end
+
+function Board:BuildPool(prefix)
+    local pane = self.pane
+    pane.poolTitle = Label(pane, "KorkronRosterFontNormal")
+    pane.poolTitle:SetPoint("TOPLEFT", 2, HEAD_Y)
+
+    local search = UI.EditBox(pane, POOL_W, prefix .. "PoolSearch")
+    search:SetPoint("TOPLEFT", 0, LIST_TOP)
+    search.placeholder = Label(search, "KorkronRosterFontDisableSmall", "Search names")
+    search.placeholder:SetPoint("LEFT", 6, 0)
+    search:SetScript("OnTextChanged", function(box)
+        self.search = Lower(strtrim(box:GetText() or ""))
+        box.placeholder:SetShown(box:GetText() == "" and not box:HasFocus())
+        self:Refresh()
+    end)
+    search:SetScript("OnEditFocusGained", function(box) box.placeholder:Hide() end)
+    search:SetScript("OnEditFocusLost", function(box) box.placeholder:SetShown(box:GetText() == "") end)
+    search:SetScript("OnEscapePressed", function(box) box:SetText("") box:ClearFocus() end)
+    search:SetScript("OnEnterPressed", function(box) box:ClearFocus() end)
+    pane.search = search
+
+    pane.classBtn = UI.Button(pane, POOL_W)
+    pane.classBtn:SetPoint("TOPLEFT", 0, LIST_TOP - 24)
+    pane.classBtn:SetScript("OnClick", function(btn) self:ShowClassMenu(btn) end)
+
+    pane.online = self:FilterCheck("online", "Online", -2, "Only list guild members who are online now.")
+    pane.mains = self:FilterCheck("mains", "Mains only", 92, "Leave out characters that are someone's alt.")
+
+    local pool = self:Zone(prefix .. "Pool", nil, nil, true)
+    pool.list:SetPoint("TOPLEFT", pane, "TOPLEFT", 0, POOL_TOP)
+    pool.list:SetPoint("BOTTOMRIGHT", pane, "BOTTOMLEFT", POOL_W, 0)
+end
+
+function Board:BuildColumns(prefix)
+    for i, r in ipairs(RaidPlans.ROLES) do
+        local raid = self:Zone(prefix .. "_" .. r.key, r.key, false)
+        raid.column, raid.label = i, r.label
+        raid.head = Label(self.pane, "KorkronRosterFontNormal")
+
+        local bench = self:Zone(prefix .. "_" .. r.key .. "_bench", r.key, true)
+        bench.column, bench.label = i, "Bench"
+        bench.head = Label(self.pane, "KorkronRosterFontNormalSmall")
+    end
+end
+
+function Board:Layout()
+    local pane, n = self.pane, #RaidPlans.ROLES
+    local width = math.floor((pane:GetWidth() - POOL_W - 10 - COL_GAP * (n - 1)) / n)
+    for _, z in ipairs(self.zones) do
+        if z.column then
+            local left = POOL_W + 10 + (z.column - 1) * (width + COL_GAP)
+            if z.bench then
+                z.list:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", left, 0)
+                z.list:SetPoint("TOPRIGHT", pane, "BOTTOMLEFT", left + width, BENCH_H)
+                z.head:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", left + 2, BENCH_H + 4)
+            else
+                z.list:SetPoint("TOPLEFT", pane, "TOPLEFT", left, LIST_TOP)
+                z.list:SetPoint("BOTTOMRIGHT", pane, "BOTTOMLEFT", left + width, BENCH_H + 20)
+                z.head:SetPoint("TOPLEFT", pane, "TOPLEFT", left + 2, HEAD_Y)
+            end
+        end
+    end
+end
+
+function Board:ShowPlan(id, filter)
+    self.planId, self.filter = id, filter
+    self.pane.search:SetText("")
+    for _, z in ipairs(self.zones) do z.list:ScrollToTop() end
+end
+
+function Board:RefreshTop(edit)
+    local pane, plan = self.pane, self.plan
+    if pane.planBtn then
+        pane.planBtn:SetText(plan and plan.name or "No raid plans yet")
+        pane.popOut:SetEnabled(plan ~= nil)
+        for key, btn in pairs(pane.edit) do
+            btn:SetShown(edit)
+            btn:SetEnabled(key == "new" or plan ~= nil)
+        end
+        pane.sizeLabel:ClearAllPoints()
+        pane.sizeLabel:SetPoint("LEFT", edit and pane.edit.delete or pane.popOut, "RIGHT", 16, 0)
+    end
+    for _, btn in ipairs(pane.sizes) do
+        Style.SetButtonKind(btn, plan ~= nil and plan.size == btn.size)
+        btn:SetEnabled(edit and plan ~= nil)
+    end
+    if plan then
+        local raid, bench = RaidPlans.Counts(plan)
+        local color = raid > plan.size and "|cffe0604f" or "|cffffffff"
+        pane.count:SetText(color .. raid .. " / " .. plan.size .. "|r in the raid, " .. bench .. " on the bench")
+    else
+        pane.count:SetText(edit and pane.planBtn and "Press New to make your first raid plan." or "")
+    end
+    if edit then
+        pane.note:SetText("")
+    else
+        pane.note:SetText("Read only: planned by " .. (RaidPlans.GuildMaster() or "the Guild Master"))
+    end
+end
+
+function Board:Refresh()
+    local plan = RaidPlans.Get(self.planId)
+    self.plan = plan
+    self.clashes = plan and RaidPlans.Clashes(plan) or {}
+    self:RefreshTop(RaidPlans.CanEdit())
+
+    local pane, f = self.pane, self.filter
+    pane.classBtn:SetText(f.class and UI.ClassName(f.class) or "All classes")
+    pane.online:SetChecked(f.online)
+    pane.mains:SetChecked(f.mains)
+
+    local placed = {}
+    for _, s in ipairs(plan and plan.spots or {}) do placed[s.name] = true end
+    for _, z in ipairs(self.zones) do
+        if z.pool then
+            local items = self:PoolItems(placed)
+            z.list:SetItems(items)
+            pane.poolTitle:SetText("Guild members |cff9d9d9d(" .. #items .. ")|r")
+        else
+            local names = plan and RaidPlans.Column(plan, z.role, z.bench) or {}
+            z.list:SetItems(names)
+            z.head:SetText(z.label .. " |cff9d9d9d(" .. #names .. ")|r")
+        end
+    end
+end
+
+function Planner.NewBoard(parent, paneName, prefix)
+    local board = setmetatable({ zones = {}, clashes = {}, search = "" }, Board)
+    board.pane = CreateFrame("Frame", paneName, parent)
+    board:BuildTop()
+    board:BuildPool(prefix)
+    board:BuildColumns(prefix)
+    board.pane:SetScript("OnSizeChanged", function() board:Layout() end)
+    board.pane:SetScript("OnHide", function() if drag and drag.board == board then EndDrag() end end)
+    if not ghost then BuildGhost() end
+    return board
+end
+
+local function Select(p)
+    KR.db.settings.raidPlan = p and p.id or nil
+    Planner:Refresh()
+end
+
+local function ShowPlanMenu(anchor)
+    local options = {}
+    for _, p in ipairs(RaidPlans.List()) do
+        options[#options + 1] = { label = p.name .. " |cff9d9d9d(" .. p.size .. ")|r", id = p.id, selected = p == tab.plan }
+    end
+    if #options == 0 then options[1] = { header = "No raid plans yet" } end
+    UI.ShowMenu(anchor, options, function(opt) Select(RaidPlans.Get(opt.id)) end, 220)
+end
+
 local function StartRename()
-    if not plan then return end
+    if not tab.plan then return end
+    local pane = tab.pane
     pane.planBtn:Hide()
-    pane.nameBox:SetText(plan.name)
+    pane.nameBox:SetText(tab.plan.name)
     pane.nameBox:Show()
     pane.nameBox:SetFocus()
     pane.nameBox:HighlightText()
 end
 
 local function EndRename()
-    pane.nameBox:Hide()
-    pane.planBtn:Show()
+    tab.pane.nameBox:Hide()
+    tab.pane.planBtn:Show()
 end
 
 local function NewPlan()
-    local p = RaidPlans.Create("Raid plan " .. (#RaidPlans.List() + 1), plan and plan.size or 40)
+    local p = RaidPlans.Create("Raid plan " .. (#RaidPlans.List() + 1), tab.plan and tab.plan.size or 40)
     if not p then return end
     Select(p)
     StartRename()
 end
 
 local function CopyPlan()
-    local p = plan and RaidPlans.Copy(plan)
+    local p = tab.plan and RaidPlans.Copy(tab.plan)
     if p then Select(p) end
 end
 
 local function DeletePlan()
-    if plan then StaticPopup_Show("KORKRON_RAID_PLAN_DELETE", plan.name, nil, plan) end
+    if tab.plan then StaticPopup_Show("KORKRON_RAID_PLAN_DELETE", tab.plan.name, nil, tab.plan) end
+end
+
+local function PopOut()
+    if tab.plan then UI.RaidWindows:Open(tab.plan) end
 end
 
 StaticPopupDialogs["KORKRON_RAID_PLAN_DELETE"] = {
@@ -294,7 +499,7 @@ local EDIT_BUTTONS = {
     { key = "delete", text = "Delete", width = 62, fn = DeletePlan, tip = "Delete this plan, for you and everyone in the guild. Asks first." },
 }
 
-local function BuildTop()
+local function BuildPlanBar(pane)
     local planBtn = UI.Button(pane, 220)
     planBtn:SetPoint("TOPLEFT", 0, 0)
     planBtn:SetScript("OnClick", function(self) ShowPlanMenu(self) end)
@@ -307,15 +512,25 @@ local function BuildTop()
     nameBox:SetMaxLetters(RaidPlans.MAX_NAME)
     nameBox:Hide()
     nameBox:SetScript("OnEnterPressed", function(self)
-        if plan then KR.Safe(RaidPlans.Rename, plan, self:GetText()) end
+        if tab.plan then KR.Safe(RaidPlans.Rename, tab.plan, self:GetText()) end
         EndRename()
     end)
     nameBox:SetScript("OnEscapePressed", EndRename)
     nameBox:SetScript("OnEditFocusLost", EndRename)
     pane.nameBox = nameBox
 
+    local popOut = UI.Button(pane, 70)
+    popOut:SetPoint("LEFT", planBtn, "RIGHT", 4, 0)
+    popOut:SetText("Pop out")
+    popOut:SetScript("OnClick", function() KR.Safe(PopOut) end)
+    popOut:SetScript("OnEnter", function(self)
+        Tip(self, "Pop out", "Open this plan in its own window. Pop out several plans to see them side by side: each window has its own member list.")
+    end)
+    popOut:SetScript("OnLeave", HideTip)
+    pane.popOut = popOut
+
     pane.edit = {}
-    local prev = planBtn
+    local prev = popOut
     for _, b in ipairs(EDIT_BUTTONS) do
         local btn = UI.Button(pane, b.width)
         btn:SetPoint("LEFT", prev, "RIGHT", 4, 0)
@@ -326,178 +541,26 @@ local function BuildTop()
         pane.edit[b.key] = btn
         prev = btn
     end
-
-    pane.sizeLabel = Label(pane, "KorkronRosterFontNormalSmall", "Size:")
-    pane.sizes = {}
-    prev = pane.sizeLabel
-    for _, size in ipairs(RaidPlans.SIZES) do
-        local btn = UI.Button(pane, 38)
-        btn:SetPoint("LEFT", prev, "RIGHT", 4, 0)
-        btn:SetText(size)
-        btn.size = size
-        btn:SetScript("OnClick", function() if plan then KR.Safe(RaidPlans.SetSize, plan, size) end end)
-        pane.sizes[#pane.sizes + 1] = btn
-        prev = btn
-    end
-    pane.count = Label(pane, "KorkronRosterFontHighlightSmall")
-    pane.count:SetPoint("LEFT", prev, "RIGHT", 12, 0)
-
-    pane.note = Label(pane, "KorkronRosterFontDisableSmall")
-    pane.note:SetPoint("RIGHT", pane, "TOPRIGHT", -4, -11)
-    pane.note:SetJustifyH("RIGHT")
-end
-
-local function FilterCheck(key, text, x, tip)
-    local check = UI.CheckButton(pane)
-    check:SetPoint("TOPLEFT", x, -96)
-    check.label = Label(check, "KorkronRosterFontNormalSmall", text)
-    check.label:SetPoint("LEFT", check, "RIGHT", 2, 0)
-    check:SetScript("OnClick", function(self)
-        KR.db.settings.raidFilter[key] = self:GetChecked() and true or false
-        Planner:Refresh()
-    end)
-    check:SetScript("OnEnter", function(self) Tip(self, text, tip) end)
-    check:SetScript("OnLeave", HideTip)
-    return check
-end
-
-local function BuildPool()
-    pane.poolTitle = Label(pane, "KorkronRosterFontNormal")
-    pane.poolTitle:SetPoint("TOPLEFT", 2, HEAD_Y)
-
-    local search = UI.EditBox(pane, POOL_W, "KorkronRaidPoolSearch")
-    search:SetPoint("TOPLEFT", 0, LIST_TOP)
-    search.placeholder = Label(search, "KorkronRosterFontDisableSmall", "Search names")
-    search.placeholder:SetPoint("LEFT", 6, 0)
-    search:SetScript("OnTextChanged", function(self)
-        poolSearch = Lower(strtrim(self:GetText() or ""))
-        self.placeholder:SetShown(self:GetText() == "" and not self:HasFocus())
-        Planner:Refresh()
-    end)
-    search:SetScript("OnEditFocusGained", function(self) self.placeholder:Hide() end)
-    search:SetScript("OnEditFocusLost", function(self) self.placeholder:SetShown(self:GetText() == "") end)
-    search:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
-    search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-
-    pane.classBtn = UI.Button(pane, POOL_W)
-    pane.classBtn:SetPoint("TOPLEFT", 0, LIST_TOP - 24)
-    pane.classBtn:SetScript("OnClick", function(self) ShowClassMenu(self) end)
-
-    pane.online = FilterCheck("online", "Online", -2, "Only list guild members who are online now.")
-    pane.mains = FilterCheck("mains", "Mains only", 92, "Leave out characters that are someone's alt.")
-
-    local pool = Zone("KorkronRaidPool", nil, nil, true)
-    pool.list:SetPoint("TOPLEFT", pane, "TOPLEFT", 0, POOL_TOP)
-    pool.list:SetPoint("BOTTOMRIGHT", pane, "BOTTOMLEFT", POOL_W, 0)
-end
-
-local function BuildColumns()
-    for i, r in ipairs(RaidPlans.ROLES) do
-        local x = POOL_W + 10 + (i - 1) * (COL_W + COL_GAP)
-        local raid = Zone("KorkronRaid_" .. r.key, r.key, false)
-        raid.list:SetPoint("TOPLEFT", pane, "TOPLEFT", x, LIST_TOP)
-        raid.list:SetPoint("BOTTOMRIGHT", pane, "BOTTOMLEFT", x + COL_W, BENCH_H + 20)
-        raid.head = Label(pane, "KorkronRosterFontNormal")
-        raid.head:SetPoint("TOPLEFT", x + 2, HEAD_Y)
-        raid.label = r.label
-
-        local bench = Zone("KorkronRaid_" .. r.key .. "_bench", r.key, true)
-        bench.list:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", x, 0)
-        bench.list:SetSize(COL_W, BENCH_H)
-        bench.head = Label(pane, "KorkronRosterFontNormalSmall")
-        bench.head:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", x + 2, BENCH_H + 4)
-        bench.label = "Bench"
-    end
-end
-
-local function BuildGhost()
-    ghost = CreateFrame("Frame", nil, UIParent)
-    ghost:SetFrameStrata("TOOLTIP")
-    ghost:SetSize(COL_W - 22, ROW)
-    ghost.bg = ghost:CreateTexture(nil, "BACKGROUND")
-    ghost.bg:SetAllPoints()
-    ghost.bg:SetColorTexture(0.1, 0.08, 0.07, 0.9)
-    ghost.text = Label(ghost, "KorkronRosterFontHighlightSmall")
-    ghost.text:SetPoint("LEFT", 6, 0)
-    ghost:Hide()
-    ghost:SetScript("OnUpdate", function(self)
-        if not IsMouseButtonDown("LeftButton") then
-            KR.Safe(Drop)
-            return
-        end
-        local x, y = GetCursorPosition()
-        local scale = UIParent:GetEffectiveScale()
-        self:ClearAllPoints()
-        self:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / scale, y / scale)
-        local over = ZoneUnderCursor()
-        for _, z in ipairs(zones) do z.list.glow:SetShown(z == over) end
-    end)
 end
 
 function Planner:Attach(parent)
-    pane = CreateFrame("Frame", "KorkronRaidPlanner", parent)
+    tab = Planner.NewBoard(parent, "KorkronRaidPlanner", "KorkronRaid")
+    tab.filter = KR.db.settings.raidFilter
+    local pane = tab.pane
     pane:SetPoint("TOPLEFT", parent, "TOPLEFT", 14, Style.TOP - 30)
     pane:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -12, 30)
     pane:Hide()
-    BuildTop()
-    BuildPool()
-    BuildColumns()
-    BuildGhost()
-    pane:SetScript("OnHide", function() if drag then EndDrag() end end)
+    BuildPlanBar(pane)
+    tab:Layout()
 end
 
 function Planner:SetShown(shown)
-    if pane then pane:SetShown(shown) end
-end
-
-local function RefreshTop(edit)
-    pane.planBtn:SetText(plan and plan.name or "No raid plans yet")
-    for key, btn in pairs(pane.edit) do
-        btn:SetShown(edit)
-        btn:SetEnabled(key == "new" or plan ~= nil)
-    end
-    pane.sizeLabel:ClearAllPoints()
-    pane.sizeLabel:SetPoint("LEFT", edit and pane.edit.delete or pane.planBtn, "RIGHT", 16, 0)
-    for _, btn in ipairs(pane.sizes) do
-        Style.SetButtonKind(btn, plan ~= nil and plan.size == btn.size)
-        btn:SetEnabled(edit and plan ~= nil)
-    end
-    if plan then
-        local raid, bench = RaidPlans.Counts(plan)
-        local color = raid > plan.size and "|cffe0604f" or "|cffffffff"
-        pane.count:SetText(color .. raid .. " / " .. plan.size .. "|r in the raid, " .. bench .. " on the bench")
-    else
-        pane.count:SetText(edit and "Press New to make your first raid plan." or "")
-    end
-    if edit then
-        pane.note:SetText("")
-    else
-        pane.note:SetText("Read only: planned by " .. (RaidPlans.GuildMaster() or "the Guild Master"))
-    end
+    if tab then tab.pane:SetShown(shown) end
 end
 
 function Planner:Refresh()
-    if not pane or not pane:IsShown() then return end
-    plan = RaidPlans.Get(KR.db.settings.raidPlan) or RaidPlans.List()[1]
-    clashes = plan and RaidPlans.Clashes(plan) or {}
-    RefreshTop(RaidPlans.CanEdit())
-
-    local f = KR.db.settings.raidFilter
-    pane.classBtn:SetText(f.class and UI.ClassName(f.class) or "All classes")
-    pane.online:SetChecked(f.online)
-    pane.mains:SetChecked(f.mains)
-
-    local placed = {}
-    for _, s in ipairs(plan and plan.spots or {}) do placed[s.name] = true end
-    for _, z in ipairs(zones) do
-        if z.pool then
-            local items = PoolItems(placed)
-            z.list:SetItems(items)
-            pane.poolTitle:SetText("Guild members |cff9d9d9d(" .. #items .. ")|r")
-        else
-            local names = plan and RaidPlans.Column(plan, z.role, z.bench) or {}
-            z.list:SetItems(names)
-            z.head:SetText(z.label .. " |cff9d9d9d(" .. #names .. ")|r")
-        end
-    end
+    if not tab or not tab.pane:IsShown() then return end
+    local p = RaidPlans.Get(KR.db.settings.raidPlan) or RaidPlans.List()[1]
+    tab.planId = p and p.id
+    tab:Refresh()
 end

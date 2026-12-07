@@ -38,11 +38,14 @@ local function BuildProfile()
     f[#f + 1] = v.rankNum or 0
     f[#f + 1] = v.todayHK or 0
     f[#f + 1] = v.weekHK or 0
-    f[#f + 1] = v.weekHonor or 0
+    f[#f + 1] = v.weekPoints or 0
     f[#f + 1] = v.lifetimeHK or 0
     f[#f + 1] = v.dayKey or ""
     f[#f + 1] = v.weekKey or ""
     f[#f + 1] = Clean(KR.DB:GetMain() or "")
+    for _, field in ipairs(KR.PvP.SHARED) do f[#f + 1] = v[field] or 0 end
+    f[#f + 1] = Clean(p.race or "")
+    f[#f + 1] = p.ilvl or 0
     return table.concat(f, "^")
 end
 
@@ -63,10 +66,17 @@ function Sync:SendManifest()
     lastManifestSig = ManifestSignature(p)
 end
 
+local function ReadSelf(p)
+    p.race = KR.Text((UnitRace("player"))) or p.race
+    local _, equipped = GetAverageItemLevel()
+    if KR.Readable(equipped) and (tonumber(equipped) or 0) > 0 then p.ilvl = math.floor(equipped) end
+end
+
 function Sync:SendProfile(force)
     if not KR.db or not IsInGuild() then return end
     KR.Professions:ScanSkills()
     KR.PvP:Scan()
+    ReadSelf(KR.DB:GetProfile())
     KR.DB:SyncSelf()
 
     local msg = BuildProfile()
@@ -74,6 +84,7 @@ function Sync:SendProfile(force)
         lastProfileMsg, lastProfileTime = msg, GetTime()
         Comm:Send(msg, "NORMAL")
     end
+    KR.PvP.SendStats(force)
     if force or ManifestSignature(KR.DB:GetProfile()) ~= lastManifestSig then
         self:SendManifest()
     end
@@ -94,6 +105,8 @@ function Sync:RequestAll()
     KR.Links.Request()
     KR.RaidPlans.Request()
     KR.GuildBank.Request()
+    KR.BankStock.Request()
+    KR.GroupFinder.Request()
     return true
 end
 
@@ -165,9 +178,15 @@ local function ApplyProfile(m, f)
     m.fa.rank, m.fa.max = Num(f[16]), Num(f[17])
     local pvp = m.pvp
     pvp.rankNum, pvp.todayHK, pvp.weekHK = Num(f[18]), Num(f[19]), Num(f[20])
-    pvp.weekHonor, pvp.lifetimeHK = Num(f[21]), Num(f[22])
+    pvp.weekPoints, pvp.lifetimeHK = Num(f[21]), Num(f[22])
     pvp.dayKey = (f[23] and f[23] ~= "") and f[23] or nil
     pvp.weekKey = (f[24] and f[24] ~= "") and f[24] or nil
+    if f[26] ~= nil then
+        for i, field in ipairs(KR.PvP.SHARED) do pvp[field] = Num(f[25 + i]) end
+    end
+    local race, ilvl = f[26 + #KR.PvP.SHARED], Num(f[27 + #KR.PvP.SHARED])
+    if race and race ~= "" then m.race = race end
+    if ilvl > 0 then m.ilvl = ilvl end
 
     if f[25] ~= nil then
         local main = KR.NameKey(f[25])
@@ -186,6 +205,12 @@ local function ApplyProfile(m, f)
     end
 end
 
+local function TellRankUp(m, oldRank, hadRanks)
+    local rank = m.pvp.rankNum
+    if not (hadRanks and KR.db.settings.pvpNotices and rank > (oldRank or 0)) then return end
+    KR:Print("|cff%s%s|r reached PvP Rank %d, %s!", KR.ClassColorHex(m.class), m.name, rank, KR.PvP.RankName(rank))
+end
+
 Comm:RegisterHandler("P", function(name, msg, _, sender)
     local m = KR.DB:GetMember(name, true)
     if not m then return end
@@ -195,7 +220,9 @@ Comm:RegisterHandler("P", function(name, msg, _, sender)
     m.protocol = Num(f[2])
     m.version = f[3]
     m.lastSync = time()
+    local oldRank, hadRanks = m.pvp.rankNum, m.pvp.points ~= nil
     ApplyProfile(m, f)
+    TellRankUp(m, oldRank, hadRanks)
     SeenVersion(m.version)
     KR:Fire("DATA_UPDATED")
 end)
@@ -284,7 +311,7 @@ Comm:RegisterHandler("REQ", function(name)
             Clean(p.prof2.name), p.prof2.rank, p.prof2.max,
             p.fish.rank, p.fish.max, p.cook.rank, p.cook.max, p.fa.rank, p.fa.max,
             v.rankNum or 0, KR.PvP.RankName(v.rankNum) or "None",
-            v.todayHK or 0, v.weekHK or 0, v.weekHonor or 0, v.lifetimeHK or 0,
+            v.todayHK or 0, v.weekHK or 0, v.weekPoints or 0, v.lifetimeHK or 0,
         }, "^")
         Comm:Send(msg, "NORMAL")
     end)
@@ -304,7 +331,7 @@ Comm:RegisterHandler("SYNC", function(name, msg)
     if f[16] then
         m.pvp.rankNum = Num(f[16])
         m.pvp.todayHK, m.pvp.weekHK = Num(f[18]), Num(f[19])
-        m.pvp.weekHonor, m.pvp.lifetimeHK = Num(f[20]), Num(f[21])
+        m.pvp.weekPoints, m.pvp.lifetimeHK = Num(f[20]), Num(f[21])
     end
     m.version = m.version or "1.0"
     m.protocol = 1

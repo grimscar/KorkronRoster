@@ -10,6 +10,9 @@ local DEFAULT_SETTINGS = {
     showOffline = true,
     tooltips = true,
     autoSync = true,
+    pvpNotices = true,
+    groupNotices = true,
+    groupListing = { what = "d", roles = "D", hours = 2, note = "" },
     resetDay = 3,
     minimap = { hide = false, angle = 200 },
     tab = "ROSTER",
@@ -17,8 +20,11 @@ local DEFAULT_SETTINGS = {
     sort = {},
     raidFilter = { online = false, mains = false },
     raidWindows = {},
-    bankView = "log",
+    bankView = "stock",
     bankSort = {},
+    pvpView = "standings",
+    pvpBG = "all",
+    pvpPeriod = "all",
 }
 
 local function ApplyDefaults(target, defaults)
@@ -37,7 +43,7 @@ local function NewProfSlot(name)
 end
 
 function DB.NewPvP()
-    return { rankNum = 0, todayHK = 0, weekHK = 0, weekHonor = 0, lifetimeHK = 0 }
+    return { rankNum = 0, todayHK = 0, weekHK = 0, weekPoints = 0, lifetimeHK = 0 }
 end
 
 local function Sanitize(rec)
@@ -112,6 +118,7 @@ function DB:Init()
     db.guildLogs = db.guildLogs or {}
     db.raidPlans = db.raidPlans or {}
     db.bankLogs = db.bankLogs or {}
+    db.bankStock = db.bankStock or {}
     KR.db = db
 end
 
@@ -214,6 +221,7 @@ function DB:SyncSelf()
     end
     me.pvp = p.pvp
     me.recipes = p.recipes
+    me.race, me.ilvl = p.race or me.race, p.ilvl or me.ilvl
     me.class = p.class or me.class
     if (p.level or 0) > 0 then me.level = p.level end
     me.version = KR.version
@@ -317,7 +325,7 @@ function DB:ImportLegacy()
             end
 
             if type(old.pvp) == "table" then
-                for _, field in ipairs({ "rankNum", "todayHK", "weekHK", "weekHonor", "lifetimeHK" }) do
+                for _, field in ipairs({ "rankNum", "todayHK", "weekHK", "lifetimeHK" }) do
                     target.pvp[field] = math.max(tonumber(target.pvp[field]) or 0, tonumber(old.pvp[field]) or 0)
                 end
                 if isMe then

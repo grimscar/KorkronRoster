@@ -224,6 +224,21 @@ function KR.CompareVersions(a, b)
     return 0
 end
 
+function KR.Truncate(s, n)
+    if #s <= n then return s end
+    while n > 0 and string.byte(s, n + 1) >= 128 and string.byte(s, n + 1) < 192 do n = n - 1 end
+    return string.sub(s, 1, n)
+end
+
+function KR.CleanNote(s)
+    return strtrim((string.gsub(tostring(s or ""), "[%^|\r\n]", "")))
+end
+
+function KR.PlayerLink(name)
+    local m = KR.DB:GetMember(name)
+    return "|Hplayer:" .. (m and m.whisperTarget or name) .. "|h[" .. name .. "]|h"
+end
+
 function KR.ClassColorHex(classTag)
     local c = (CUSTOM_CLASS_COLORS and CUSTOM_CLASS_COLORS[classTag]) or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[classTag])
     if not c then return "ffffff" end

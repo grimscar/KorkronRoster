@@ -6,8 +6,8 @@ UI.Main = Main
 
 local TOP = Style.TOP
 local ROW_HEIGHT = 20
-local MAX_COLUMNS = 8
-local FRAME_WIDTH = 1154
+local MAX_COLUMNS = 12
+local FRAME_WIDTH = 1250
 local TAB_WIDTH = 90
 local CLASS_COORDS = KR.CLASS_ICON_TCOORDS
 
@@ -15,7 +15,7 @@ local frame, list
 local headerButtons, tabButtons = {}, {}
 local searchText = ""
 
-local guild, pvpDay, pvpWeek
+local guild
 
 local function Lower(s)
     return string.lower(s or "")
@@ -98,51 +98,6 @@ local function ProfColumn(slot, title, width, compact)
         end,
     }
 end
-
-local function PvPTooltip(cell, m)
-    local p = KR.PvP.Current(m.pvp)
-    GameTooltip:SetOwner(cell, "ANCHOR_RIGHT")
-    GameTooltip:AddLine(m.name .. " - PvP", 0.77, 0.12, 0.23)
-    GameTooltip:AddLine("Rank: " .. (KR.PvP.RankName(p.rankNum) and (KR.PvP.RankName(p.rankNum) .. " (Rank " .. p.rankNum .. ")") or "Unranked"), 1, 0.82, 0)
-    GameTooltip:AddLine("Today's HKs: " .. p.todayHK, 0.4, 1, 0.4)
-    GameTooltip:AddLine("Weekly HKs: " .. p.weekHK, 1, 1, 1)
-    GameTooltip:AddLine("Weekly Honor: " .. p.weekHonor, 1, 0.82, 0)
-    GameTooltip:AddLine("Lifetime HKs: " .. p.lifetimeHK, 1, 0.5, 0.25)
-    if m.lastSync then GameTooltip:AddLine("Updated " .. KR.FormatAgo(m.lastSync), 0.6, 0.6, 0.6) end
-    GameTooltip:Show()
-end
-
-local function PvPNow(m)
-    return KR.PvP.Current(m.pvp, pvpDay, pvpWeek)
-end
-
-local function PvPNumberColumn(field, title, width, color)
-    return {
-        id = field, title = title, width = width, align = "CENTER",
-        sortValue = function(m) return PvPNow(m)[field] end,
-        render = function(cell, m)
-            local v = PvPNow(m)[field]
-            UI.SetCell(cell, "CENTER", v > 0 and (color .. v .. "|r") or "|cff5555550|r")
-        end,
-        tooltip = PvPTooltip,
-    }
-end
-
-local RANK_COLUMN = {
-    id = "rankNum", title = "PvP Rank", width = 160,
-    sortValue = function(m) return PvPNow(m).rankNum end,
-    render = function(cell, m)
-        local num = PvPNow(m).rankNum
-        if num <= 0 then
-            UI.SetCell(cell, "LEFT", "|cff666666Unranked|r")
-        else
-            local badge = string.format("Interface\\PvPRankBadges\\PvPRank%02d", num)
-            UI.SetCell(cell, "LEFT", string.format("|cffffd100%s|r |cffaaaaaa(R%d)|r", KR.PvP.RankName(num), num), badge)
-            cell.icon:SetTexCoord(0, 1, 0, 1)
-        end
-    end,
-    tooltip = PvPTooltip,
-}
 
 local CraftersSorted = UI.CraftersSorted
 
@@ -370,9 +325,7 @@ local function OnlineChar(m)
     return m.online and m or nil
 end
 
-local function RosterItems()
-    wipe(playerOf)
-    if not KR.db.settings.mainsOnly then return MemberItems() end
+local function PlayerItems()
     local out, showOffline = {}, KR.db.settings.showOffline
     local g = KR.DB:GetGuild()
     for _, p in ipairs(KR.Roster:GetPlayers()) do
@@ -386,6 +339,19 @@ local function RosterItems()
                 out[#out + 1] = p.lead
             end
         end
+    end
+    return out
+end
+
+local function RosterItems()
+    wipe(playerOf)
+    local base = KR.db.settings.mainsOnly and PlayerItems() or MemberItems()
+    local glance = UI.RosterGlance
+    glance:Update(base)
+    if not glance:Active() then return base end
+    local out = {}
+    for _, m in ipairs(base) do
+        if glance:Matches(m, playerOf[m.name]) then out[#out + 1] = m end
     end
     return out
 end
@@ -414,6 +380,43 @@ local ROSTER_NAME_COLUMN = {
     end,
     tooltip = NAME_COLUMN.tooltip,
     click = NAME_COLUMN.click,
+}
+
+local RACE_COLUMN = {
+    id = "race", title = "Race", width = 90, asc = true,
+    sortValue = function(m) return Lower(m.race) end,
+    render = function(cell, m) UI.SetCell(cell, "LEFT", m.race and ("|cffdddddd" .. m.race .. "|r") or "|cff555555-|r") end,
+}
+
+local ILVL_COLUMN = {
+    id = "ilvl", title = "iLvl", width = 40, align = "CENTER",
+    sortValue = function(m) return m.ilvl or 0 end,
+    render = function(cell, m) UI.SetCell(cell, "CENTER", m.ilvl and ("|cffffffff" .. m.ilvl .. "|r") or "|cff555555-|r") end,
+}
+
+local RAIDS_COLUMN = {
+    id = "raids", title = "Raids", width = 50, align = "CENTER",
+    sortValue = function(m)
+        local month = KR.Raids.ThisMonth(m)
+        return month and month.attended or -1
+    end,
+    render = function(cell, m)
+        local month = KR.Raids.ThisMonth(m)
+        if not month or month.counted == 0 then
+            UI.SetCell(cell, "CENTER", "|cff555555-|r")
+            return
+        end
+        local color = month.attended == month.counted and "40ff40" or "ffffff"
+        UI.SetCell(cell, "CENTER", "|cff" .. color .. month.attended .. "/" .. month.counted .. "|r")
+    end,
+    tooltip = function(cell, m)
+        GameTooltip:SetOwner(cell, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Raids", 1, 0.82, 0)
+        GameTooltip:AddLine(UI.RaiderCard.Summary(m), 1, 1, 1, true)
+        GameTooltip:AddLine("Click for the Raider Card", 0, 1, 0)
+        GameTooltip:Show()
+    end,
+    click = function(_, m) UI.RaiderCard:Open(m) end,
 }
 
 local GUILD_RANK_COLUMN = {
@@ -495,17 +498,86 @@ local NOTE_COLUMN = {
     end,
 }
 
+local GroupFinder = KR.GroupFinder
+
+local function GroupItems()
+    local out = {}
+    for _, m in ipairs(GroupFinder.Listed()) do
+        local l = GroupFinder.Listing(m)
+        if searchText == "" or string.find(Lower(m.name), searchText, 1, true) or string.find(Lower(l.note), searchText, 1, true) then
+            out[#out + 1] = m
+        end
+    end
+    return out
+end
+
+local function ListingColumn(id, title, width, value, text, none)
+    return {
+        id = id, title = title, width = width, asc = true,
+        sortValue = function(m)
+            local l = GroupFinder.Listing(m)
+            if not l then return none or "" end
+            return value(l, m)
+        end,
+        render = function(cell, m)
+            local l = GroupFinder.Listing(m)
+            UI.SetCell(cell, "LEFT", l and text(l, m) or "")
+        end,
+    }
+end
+
+local function TimeLeft(seconds)
+    local minutes = math.max(1, math.floor(seconds / 60 + 0.5))
+    if minutes < 60 then return minutes .. "m" end
+    return math.floor(minutes / 60) .. "h " .. (minutes % 60) .. "m"
+end
+
+local GROUP_COLUMNS = {
+    {
+        id = "near", title = "Lvl", width = 34, align = "CENTER", asc = true,
+        sortValue = function(m) return math.abs((m.level or 0) - UnitLevel("player")) end,
+        render = function(cell, m)
+            UI.SetCell(cell, "CENTER", (GroupFinder.Near(m) and "|cff40ff40" or "|cffffffff") .. (m.level or 0) .. "|r")
+        end,
+        tooltip = function(cell, m)
+            GameTooltip:SetOwner(cell, "ANCHOR_RIGHT")
+            GameTooltip:AddLine("Level " .. (m.level or "?"))
+            GameTooltip:AddLine(GroupFinder.Near(m) and ("Within " .. GroupFinder.NEAR .. " levels of you.") or "Not near your level.", 1, 1, 1)
+            GameTooltip:Show()
+        end,
+    },
+    CLASS_COLUMN, NAME_COLUMN,
+    ListingColumn("roles", "Roles", 140, function(l) return l.roles end, function(l) return GroupFinder.RolesText(l.roles) end),
+    ListingColumn("what", "Looking for", 110, function(l) return l.what end, function(l) return GroupFinder.Activity(l.what).label end),
+    ListingColumn("note", "Note", 250, function(l) return Lower(l.note) end, function(l) return "|cffdddddd" .. l.note .. "|r" end),
+    ListingColumn("zone", "Zone", 160, function(_, m) return Lower(m.zone) end, function(_, m) return m.zone or "" end),
+    ListingColumn("left", "Time left", 80, function(l) return l.ends end, function(l) return TimeLeft(l.ends - GetTime()) end, 0),
+    {
+        id = "invite", title = "", width = 70,
+        sortValue = function() return 0 end,
+        render = function(cell, m) UI.SetCell(cell, "CENTER", KR.IsMe(m.name) and "|cff9d9d9dyou|r" or "|cff40ff40Invite|r") end,
+        tooltip = function(cell, m)
+            if KR.IsMe(m.name) then return end
+            GameTooltip:SetOwner(cell, "ANCHOR_RIGHT")
+            GameTooltip:AddLine("Invite " .. m.name .. " to your group", 0, 1, 0)
+            GameTooltip:Show()
+        end,
+        click = function(_, m) if not KR.IsMe(m.name) then GroupFinder.Invite(m) end end,
+    },
+}
+
 local TABS = {
     {
         id = "ROSTER", label = "Roster", title = "Guild Roster",
         columns = {
-            LEVEL_COLUMN, CLASS_COLUMN, ROSTER_NAME_COLUMN, GUILD_RANK_COLUMN,
-            LOCATION_COLUMN, LAST_SEEN_COLUMN, NOTE_COLUMN,
+            LEVEL_COLUMN, CLASS_COLUMN, ROSTER_NAME_COLUMN, GUILD_RANK_COLUMN, RACE_COLUMN, ILVL_COLUMN,
+            RAIDS_COLUMN, LOCATION_COLUMN, LAST_SEEN_COLUMN, NOTE_COLUMN,
         },
         defaultSort = { key = "guildRank", asc = true },
         items = RosterItems,
         tiebreak = RosterTiebreak,
         rosterTools = true,
+        glance = true,
     },
     {
         id = "PROFESSIONS", label = "Professions", title = "Guild Professions",
@@ -521,19 +593,10 @@ local TABS = {
         items = MemberItems,
         tiebreak = MemberTiebreak,
     },
-    {
-        id = "PVP", label = "PvP Standings", title = "Guild PvP Standings",
-        columns = {
-            LEVEL_COLUMN, CLASS_COLUMN, NAME_COLUMN, RANK_COLUMN,
-            PvPNumberColumn("todayHK", "Today HKs", 85, "|cff66ff66"),
-            PvPNumberColumn("weekHK", "Weekly HKs", 90, "|cffffffff"),
-            PvPNumberColumn("weekHonor", "Weekly Honor", 95, "|cffffd100"),
-            PvPNumberColumn("lifetimeHK", "Lifetime HKs", 100, "|cffff8040"),
-        },
-        defaultSort = { key = "lifetimeHK", asc = false },
-        items = MemberItems,
-        tiebreak = MemberTiebreak,
-    },
+    UI.PvP:Tab({
+        level = LEVEL_COLUMN, class = CLASS_COLUMN, name = NAME_COLUMN, items = MemberItems, tiebreak = MemberTiebreak,
+        search = function() return searchText end,
+    }),
     {
         id = "RECIPES", label = "Recipes", title = "Guild Recipes",
         columns = RECIPE_COLUMNS,
@@ -576,34 +639,42 @@ local TABS = {
         pane = UI.RaidPlanner,
     },
     {
-        id = "BANK", label = "Guild Bank", title = "Guild Bank History",
+        id = "GROUP", label = "Group Finder", title = "Group Finder",
+        columns = GROUP_COLUMNS,
+        defaultSort = { key = "near", asc = true },
+        items = GroupItems,
+        tiebreak = function(a, b) return Lower(a.name) < Lower(b.name) end,
+        groupTools = true,
+    },
+    {
+        id = "BANK", label = "Guild Bank", title = "Guild Bank",
         pane = UI.GuildBank,
-        officers = true,
     },
 }
 
-local function Shown(tab)
-    return not tab.officers or KR.GuildBank.CanView()
-end
-
 local function CurrentTab()
     for _, t in ipairs(TABS) do
-        if t.id == KR.db.settings.tab and Shown(t) then return t end
+        if t.id == KR.db.settings.tab then return t end
     end
     return TABS[1]
 end
 
-local function SortState(tab)
-    local s = KR.db.settings.sort[tab.id]
+local function CurrentPage(tab)
+    tab = tab or CurrentTab()
+    return tab.page and tab.page() or tab
+end
+
+local function SortState(page)
+    local s = KR.db.settings.sort[page.id]
     if type(s) ~= "table" then
-        s = { key = tab.defaultSort.key, asc = tab.defaultSort.asc }
-        KR.db.settings.sort[tab.id] = s
+        s = { key = page.defaultSort.key, asc = page.defaultSort.asc }
+        KR.db.settings.sort[page.id] = s
     end
     return s
 end
 
-local function FindColumn(tab, id)
-    for _, col in ipairs(tab.columns) do
+local function FindColumn(page, id)
+    for _, col in ipairs(page.columns) do
         if col.id == id then return col end
     end
 end
@@ -640,11 +711,11 @@ local function CreateRow(parent)
 end
 
 local function UpdateRow(row, item)
-    local tab = CurrentTab()
-    if row.layout ~= tab.id then
+    local page = CurrentPage()
+    if row.layout ~= page.id then
         local x = 0
         for i, cell in ipairs(row.cells) do
-            local col = tab.columns[i]
+            local col = page.columns[i]
             cell:ClearAllPoints()
             if col then
                 cell:SetPoint("LEFT", row, "LEFT", x, 0)
@@ -655,9 +726,9 @@ local function UpdateRow(row, item)
                 cell:Hide()
             end
         end
-        row.layout = tab.id
+        row.layout = page.id
     end
-    for i, col in ipairs(tab.columns) do
+    for i, col in ipairs(page.columns) do
         local cell = row.cells[i]
         cell.col, cell.item = col, item
         cell.icon:SetDesaturated(false)
@@ -667,13 +738,18 @@ end
 
 local function UpdateHeaders()
     local tab = CurrentTab()
-    local sort = tab.columns and SortState(tab)
+    local page = CurrentPage(tab)
+    local sort = page.columns and SortState(page)
+    local top = TOP - 32 - (tab.glance and UI.RosterGlance.HEIGHT or 0) - (tab.strip and tab.strip.HEIGHT or 0)
+    UI.RosterGlance:SetShown(tab.glance)
+    UI.PvP:SetShown(tab.strip == UI.PvP)
+    list:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, top - 22)
     local x = 14
     for i, hdr in ipairs(headerButtons) do
-        local col = tab.columns and tab.columns[i]
+        local col = page.columns and page.columns[i]
         if col then
             hdr:ClearAllPoints()
-            hdr:SetPoint("TOPLEFT", frame, "TOPLEFT", x, TOP - 32)
+            hdr:SetPoint("TOPLEFT", frame, "TOPLEFT", x, top)
             hdr:SetWidth(col.width)
             hdr.col = col
             hdr.text:SetJustifyH(col.align or "LEFT")
@@ -686,26 +762,32 @@ local function UpdateHeaders()
             hdr:Hide()
         end
     end
-    local lastShown
-    for _, btn in ipairs(tabButtons) do
-        local shown = Shown(btn.tab)
-        btn:SetShown(shown)
-        if shown then lastShown = btn end
-        Style.SetButtonKind(btn, btn.tab == tab)
-    end
-    frame.search:SetPoint("LEFT", lastShown, "RIGHT", 12, 0)
+    for _, btn in ipairs(tabButtons) do Style.SetButtonKind(btn, btn.tab == tab) end
     frame.mainsOnly:SetShown(tab.rosterTools and true or false)
     frame.mainsOnly.label:SetShown(tab.rosterTools and true or false)
     frame.inactivity:SetShown(tab.rosterTools and true or false)
     frame.guildLog:SetShown(tab.rosterTools and KR.GuildLog.CanView() or false)
     frame.newOrder:SetShown(tab.orderTools and true or false)
+    frame.groupButton:SetShown(tab.groupTools and true or false)
+    frame.groupButton:SetText(GroupFinder.Mine() and "Unlist" or "List me")
     frame.search:SetShown(not tab.pane)
     frame.offlineCheck:SetShown(not tab.pane)
     frame.offlineCheck.label:SetShown(not tab.pane)
     frame.title:SetText("|cffc41f3bKor'kron|r - " .. tab.title)
 end
 
-local function UpdateStatus()
+local function GroupSummary()
+    local l = GroupFinder.Mine()
+    if not l then
+        local others = #GroupFinder.Listed()
+        return string.format("|cffffd100%d|r %s looking for a group. Press |cffffd100List me|r to tell the guild you're free.",
+            others, others == 1 and "guildmate is" or "guildmates are")
+    end
+    return string.format("You're listed as |cffffd100%s|r %s until %s.", GroupFinder.RolesText(l.roles),
+        GroupFinder.Activity(l.what).phrase, (string.gsub(string.lower(date("%I:%M%p", time() + l.ends - GetTime())), "^0", "")))
+end
+
+local function UpdateStatus(tab)
     local total, online, withAddon, players = KR.Roster:Counts()
     local guild = KR.DB:GetGuild()
     local text
@@ -713,6 +795,10 @@ local function UpdateStatus()
         text = "You are not in a guild."
     elseif not guild then
         text = "Loading guild roster..."
+    elseif tab.status then
+        text = tab.status()
+    elseif tab.id == "GROUP" then
+        text = GroupSummary()
     else
         text = string.format("%d characters  |cffffd100%d unique players|r  |cff40ff40%d online|r  |cffaaaaaa%d with addon|r",
             total, players, online, withAddon)
@@ -725,10 +811,10 @@ end
 function Main:Refresh()
     if not frame or not frame:IsShown() then return end
     guild = KR.DB:GetGuild()
-    pvpDay, pvpWeek = KR.PvP.GetKeys()
     local tab = CurrentTab()
+    if tab.prepare then tab.prepare() end
     UpdateHeaders()
-    UpdateStatus()
+    UpdateStatus(tab)
     list:SetShown(not tab.pane)
     for _, t in ipairs(TABS) do
         if t.pane then t.pane:SetShown(t == tab) end
@@ -737,10 +823,11 @@ function Main:Refresh()
         tab.pane:Refresh()
         return
     end
-    local items = tab.items()
-    local sort = SortState(tab)
-    local col = FindColumn(tab, sort.key) or tab.columns[1]
-    local get, asc, tiebreak = col.sortValue, sort.asc, tab.tiebreak
+    local page = CurrentPage(tab)
+    local items = page.items()
+    local sort = SortState(page)
+    local col = FindColumn(page, sort.key) or page.columns[1]
+    local get, asc, tiebreak = col.sortValue, sort.asc, page.tiebreak
     local value = {}
     for i = 1, #items do value[items[i]] = get(items[i]) end
     table.sort(items, function(a, b)
@@ -763,6 +850,7 @@ end
 function Main:SelectTab(id)
     KR.db.settings.tab = id
     if list then list:ScrollToTop() end
+    if id == "GROUP" then GroupFinder.Request() end
     self:Refresh()
 end
 
@@ -866,8 +954,7 @@ local function Build()
         hdr.text:SetPoint("LEFT", 4, 0)
         hdr.text:SetPoint("RIGHT", -4, 0)
         hdr:SetScript("OnClick", function(self)
-            local tab = CurrentTab()
-            local sort = SortState(tab)
+            local sort = SortState(CurrentPage())
             if sort.key == self.col.id then
                 sort.asc = not sort.asc
             else
@@ -884,6 +971,8 @@ local function Build()
     list:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 30)
     UI.RaidPlanner:Attach(frame)
     UI.GuildBank:Attach(frame)
+    UI.RosterGlance:Attach(frame)
+    UI.PvP:Attach(frame)
 
     frame.status = frame:CreateFontString(nil, "OVERLAY", "KorkronRosterFontHighlightSmall")
     frame.status:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 11)
@@ -918,6 +1007,22 @@ local function Build()
     end)
     newOrder:SetScript("OnLeave", function() GameTooltip:Hide() end)
     frame.newOrder = newOrder
+
+    local groupButton = UI.Button(frame, 110)
+    Style.SetButtonKind(groupButton, true)
+    groupButton:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -24, 6)
+    groupButton:SetScript("OnClick", function()
+        if GroupFinder.Mine() then GroupFinder.Unlist() else UI.GroupFinder:Open() end
+    end)
+    groupButton:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(GroupFinder.Mine() and "Unlist" or "List me")
+        GameTooltip:AddLine(GroupFinder.Mine() and "Tell the guild you're not free any more."
+            or "Tell guildmates running Kor'kron Roster you're free for a group: what for, your roles and a note.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    groupButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    frame.groupButton = groupButton
 
     local mains = UI.CheckButton(frame)
     mains.label = mains:CreateFontString(nil, "OVERLAY", "KorkronRosterFontNormalSmall")

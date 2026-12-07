@@ -4,18 +4,20 @@ A guild roster for **World of Warcraft: Forever** (Interface 16001) that shares 
 
 ## Features
 
-- **Roster tab**: rank, location, last seen and notes. Turn on **Mains only** to fold alts into their main and see how many unique players the guild has. The **Inactivity** report groups players by when they were last on.
+- **Roster tab**: rank, race, item level, location, last seen and notes, with the guild at a glance above the list: a dot for each player at their level, the count of each class and race. Click a level, class or race to show only them. Turn on **Mains only** to fold alts into their main and see how many unique players the guild has. The **Inactivity** report groups players by when they were last on.
 - **Guild Log** (officers): who joined, left, was kicked, promoted or demoted, by whom and when, from a button on the Roster tab. It starts with what the game's own guild log still holds and keeps it after the game drops it. Times are to the nearest hour.
 - **Professions tab**: every guildmate's two main professions plus Fishing, Cooking and First Aid. Blue entries have a shared recipe list; click one to browse it.
 - **Recipes tab**: every recipe known in the guild and who can craft it, with online crafters first. Click to whisper a crafter with a ready-made "Could you craft [item] for me?", or right-click to open their recipe list.
 - **Work Orders tab**: ask the guild for a craft. **New Work Order** opens a searchable list of everything your guildmates can make; pick an item, set how many, say whether you'll provide the materials or the crafter should, add a short note if you like and post it. Anyone else running the addon can click the order to **claim** it, so everyone sees who's on it. If you provide the materials, they're marked **sent** when you hand them over and **received** when the crafter gets them. When the crafter trades or mails the items, the order is marked **sent**, and the requester **confirms** they have them. Trades and mail are noticed for you, and each order keeps a history of every step.
 - **Completed tab**: finished work orders, who asked and who crafted them (kept for 180 days).
 - **Raid Planner tab**: the Guild Master's raid line-ups. Each plan is a board for a 10, 20 or 40-player raid, with a column per role (Tank, Off Tank, Melee DPS, Ranged DPS, Healer): who's in the raid at the top of each column and the bench for that role below. Pop plans out into their own windows to see several at once. Everyone can look at every plan; only the Guild Master can change them (see below).
-- **Guild Bank tab** (officers): the guild bank's item and gold logs, kept for good and searchable by person, item, bank tab and dates, with totals of what each person put in and took out (see below).
+- **Group Finder tab**: who in the guild is free for a group right now. **List me** tells guildmates running the addon what you're up for (dungeon, raid, battleground, questing or anything), your roles and a note, for 1, 2 or 4 hours; the tab lists everyone who's free, those near your level first, with **Invite** to invite them (right-click a name to whisper). You get a chat line when someone near your level lists.
+- **Guild Bank tab**: what's in the guild bank right now (**Stock**), for everyone, updated whenever anyone running the addon opens the bank. Officers also get the bank's item and gold logs, kept for good and searchable by person, item, bank tab and dates, with totals of what each person put in and took out (see below).
 - **Item tooltips**: any item a guildmate can craft shows a *Guild crafters* line.
-- **PvP tab**: rank, today's and this week's HKs, weekly honor and lifetime HKs. Daily and weekly numbers reset automatically; the reset weekday can be changed in the options.
+- **PvP tab**, in three views. **Standings**: each guildmate's PvP rank (Forever's season ranks) with its icon, how far they are to the next rank, the rank points they've earned this week and how many more this week's cap allows, their Honor, HKs today, this week and lifetime, and this week's battlegrounds won and lost. **Battlegrounds**: everyone's battleground record as the game keeps it (games, wins, win rate, each battleground, objectives, killing blows, duels), all time or this week. **Rewards**: what each rank unlocks, who has reached it and who's closest. The line at the bottom has the season's week, its caps and end, and this week's Call to Arms. Click a name for their **PvP card**. A chat line tells you when a guildmate ranks up. Daily and weekly numbers reset automatically; the reset weekday can be changed in the options.
 - **Recipe browser**: searchable, collapsible categories, reagents with tooltips, shift-click to link in chat.
-- **Player cards**: click a name for that member's details, professions, PvP, notes (officer notes for officers) and linked alts.
+- **Player cards**: click a name for that member's details, professions, PvP, raids, notes (officer notes for officers) and linked alts.
+- **Raid attendance** (with Kor'kron Loot installed, which records each raid): the player card's **Raids** section and the **Raider Card** show this month's raids attended out of the raids that count, each raid (in the raid with time and bosses, online but not in the raid, or not there), earlier months, all time and the loot won. The **Raids** column on the Roster tab shows this month's count for everyone. Extra runs never count, and alts count for their main.
 - **Mains and alts**: on your own character's card, choose your main; your other characters then show as "Alt (Main)" to the whole guild. Officers (Hearth-Caller and up) can set the main on anyone else's card too, so players who don't run the addon can be linked. A player's own choice counts over an officer's.
 - Searchable, sortable, resizable window. Minimap button, a Kor'kron tab on the side of the game's guild window (J), addon compartment entry and an options panel (Esc → Options → AddOns).
 
@@ -43,8 +45,11 @@ A guild roster for **World of Warcraft: Forever** (Interface 16001) that shares 
 
 ### Guild Bank in detail
 
+- **Stock (everyone):** every item in the guild bank once, with how many there are, which bank tabs hold them and its type, sorted by type. Search for an item, or pick a bank tab or a type. Hover an item for each tab's count and how long ago that tab was looked at; shift-click it to link it in chat. The line above the list shows the bank's gold, how much is in it and the newest look; hover it for every tab.
+- **Where the stock comes from:** whenever anyone running the addon opens the guild bank, it reads what's in every tab they can see, one tab after another (nobody has to click through them), and sends it to everyone online straight away. Anyone who logs in later gets the newest copy from a guildmate who has it. A tab the game didn't send in time is left as it was rather than shown empty.
+- **Officers-only tabs:** the Guild Master marks the bank tabs only officers may see with the **Officers-only tabs** button (or picks None). Those tabs are never sent or shown. Until the Guild Master has marked them, officers' visits share only the gold, while members' visits always count.
+- **History (officers, Hearth-Caller and up):** the views below. Every member's visits to the bank count toward it.
 - **Where the lines come from:** whenever anyone running the addon opens the guild bank, it reads every bank tab's log they're allowed to see and the gold log, adds what's new, and shares it with the guild. Nobody has to click the log buttons. Each line is kept once, however many people see it.
-- **Who sees it:** the tab is for officers (Hearth-Caller and up), but every member's visits to the bank count.
 - **Views:** **Log** lists every line, newest first. **People** totals the items and gold each person put in and took out. **Items** shows how much of each item went in and out, and who put in and took the most. **Days** has a row per day. Click a column title to sort.
 - **Filters:** type part of a name or an item, choose items or gold (all, put in, taken out, moved), a bank tab, and a date range: Today, Yesterday, the last 7 or 30 days, this month, last month, All time, or type your own **From** and **To** dates (like `11/20` or `11/20 8pm`). **Clear** shows everything again. Click a name, an item or a day to see just its lines; right-click a name for the player card, and shift-click an item to link it in chat.
 - **Drilling down:** click any number in People, Items or Days to open the Log with every line behind it. A person's **Items out** lists each item they took out, an item's **Most taken by** lists that person's withdrawals of it, and a day's **Gold in** lists that day's gold deposits. The filters you clicked into show at the top and stay on when you switch views (a person's Items view shows what they moved), so you can narrow down further, or empty a box or press **Clear** to see more. A click matches that exact name; typing matches any name containing what you type.
@@ -68,7 +73,8 @@ Recipe lists are shared once each person opens each of their profession windows 
 | `/kr find <text>` | Search the guild's recipes |
 | `/kr orders` | Work orders: request a craft, or claim one |
 | `/kr raids` | Raid planner |
-| `/kr bank` | Guild bank history (officers) |
+| `/kr group` | Group finder: who's free for a group |
+| `/kr bank` | Guild bank: what's in it (everyone), its history (officers) |
 | `/kr sync` | Share your data and request everyone else's |
 | `/kr options` | Options panel |
 | `/kr minimap` | Toggle the minimap button |
@@ -81,11 +87,13 @@ All traffic uses the hidden `KRROSTER` addon channel on the guild, rate-limited 
 - At login each client asks the guild once for profiles. Answers are spread over several seconds so the whole guild never replies in the same frame.
 - Profiles (levels, skills, PvP) are re-sent only when they change, at most every 20 seconds.
 - Recipe lists are advertised by checksum. A list is only transferred when someone's stored copy is out of date, and one request serves everyone who needs it.
-- Data is only ever stored under the name of the player who actually sent it. The exceptions are the mains and alts officers set, which are only accepted from officers, raid plans, which are only accepted from the Guild Master, and guild bank lines, which are copies of the game's own bank logs from whoever opened the bank.
+- Data is only ever stored under the name of the player who actually sent it. The exceptions are the mains and alts officers set, which are only accepted from officers, raid plans and the officers-only bank tabs, which are only accepted from the Guild Master, and the guild bank's lines and stock, which are what whoever opened the bank saw.
 - Work orders: each change is shared when it's made. At login your addon compares a short fingerprint of your orders with the guild's, and only if they differ does one guildmate re-send theirs.
 - Mains and alts set by officers: shared when they're set. At login your addon compares a fingerprint the same way, and an officer who's online re-sends them if yours is out of date.
 - Raid plans: the Guild Master's addon sends a short list of the plans and when each last changed, then the changed plans. At login your addon compares its copy and asks for any plan it's missing.
 - Guild bank lines: sent each time someone's visit to the bank finds new ones. At login your addon says how far its copy goes, and one guildmate with newer lines sends the rest (up to 30 days back).
+- Group Finder: one short message when you list or unlist. Opening the tab or logging in asks who's listed, and each guildmate who is answers once. Listings aren't saved; they end when their time is up or their owner logs off.
+- Guild bank stock: sent after each visit to the bank (at most every 15 seconds while someone's busy there), a few messages per tab. At login your addon says how fresh each tab of its copy is, and one guildmate with a newer one sends it.
 - Members who leave the guild are removed automatically.
 - If a guildmate runs a newer version, you get a reminder in chat (and again at each login) until you update.
 - Version 1.0 clients still see version 2 users and vice versa (professions and PvP only).

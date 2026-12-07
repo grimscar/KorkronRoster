@@ -76,7 +76,7 @@ end
 
 local function Build()
     frame = CreateFrame("Frame", "KorkronMemberCard", UIParent)
-    frame:SetSize(WIDTH, 492)
+    frame:SetSize(WIDTH, 552)
     frame:SetMovable(true)
     frame:SetClampedToScreen(true)
     frame:EnableMouse(true)
@@ -162,9 +162,21 @@ local function Build()
     Header(frame, "PvP", TOP - 276)
     frame.pvp = Label(frame, "KorkronRosterFontHighlightSmall", 20, TOP - 294, WIDTH - 40)
     frame.pvp:SetSpacing(2)
+    frame.pvpCard = UI.Button(frame, 80, 18)
+    frame.pvpCard:SetPoint("TOPRIGHT", -16, TOP - 272)
+    frame.pvpCard:SetText("PvP Card")
+    frame.pvpCard:SetScript("OnClick", function() UI.PvPCard:Open(member) end)
 
-    Header(frame, "Notes", TOP - 336)
-    frame.notes = Label(frame, "KorkronRosterFontHighlightSmall", 20, TOP - 354, WIDTH - 40)
+    Header(frame, "Raids", TOP - 336)
+    frame.raids = Label(frame, "KorkronRosterFontHighlightSmall", 20, TOP - 354, WIDTH - 40)
+    frame.raids:SetSpacing(2)
+    frame.raiderCard = UI.Button(frame, 90, 18)
+    frame.raiderCard:SetPoint("TOPRIGHT", -16, TOP - 332)
+    frame.raiderCard:SetText("Raider Card")
+    frame.raiderCard:SetScript("OnClick", function() UI.RaiderCard:Open(member) end)
+
+    Header(frame, "Notes", TOP - 396)
+    frame.notes = Label(frame, "KorkronRosterFontHighlightSmall", 20, TOP - 414, WIDTH - 40)
     frame.notes:SetWordWrap(true)
     frame.notes:SetSpacing(2)
 
@@ -202,6 +214,23 @@ local function ShowPicker(m, main)
     picker:SetShown(picker.mode ~= nil)
 end
 
+local function BGs(s)
+    return s and string.format(", BGs %d won, %d lost", s.won or 0, (s.played or 0) - (s.won or 0)) or ""
+end
+
+local function PvPText(p)
+    local PvP = KR.PvP
+    local rank = PvP.RankName(p.rankNum)
+    local first = (not p.known and "|cff9d9d9dNo rank shared yet|r")
+        or (rank and string.format("|A:%s:14:14|a |cffffd100%s|r (Rank %d)", PvP.RankIcon(p.rankNum), rank, p.rankNum)) or "Unranked"
+    local progress = PvP.ProgressText(p)
+    if progress then first = first .. "   " .. progress end
+    local week = string.format("This week |cffffd100%d|r points, |cffffffff%d|r HKs%s", p.weekPoints, p.weekHK, BGs(p.statsWeek))
+    if PvP.Capped(p) then week = week .. "  |cff40ff40(capped)|r" end
+    return string.format("%s\n%s\nToday |cff66ff66%d|r HKs, lifetime |cffff8040%d|r HKs%s",
+        first, week, p.todayHK, p.lifetimeHK, BGs(p.stats))
+end
+
 function Card:Refresh()
     if not frame or not frame:IsShown() or not member then return end
     local m = member
@@ -218,11 +247,7 @@ function Card:Refresh()
     frame.info:SetText(string.format("Level %s %s", m.level or "?", UI.ClassName(m.class)))
     frame.rank:SetText("|cffffd100" .. (m.guildRank or "") .. "|r")
     frame.setRank:SetShown(KR.Ranks.CanEdit(m))
-    if m.online then
-        frame.status:SetText("|cff40ff40Online|r" .. ((m.zone and m.zone ~= "") and (" - " .. m.zone) or ""))
-    else
-        frame.status:SetText("|cff9d9d9dOffline, last seen " .. KR.FormatAgo(m.lastOnline) .. "|r")
-    end
+    frame.status:SetText(UI.OnlineText(m))
 
     local main, by = KR.DB:MainOf(m)
     local markedBy = KR.DB:MarkedMainBy(m)
@@ -270,10 +295,8 @@ function Card:Refresh()
         frame.profs[1]:Show()
     end
 
-    local pvp = KR.PvP.Current(m.pvp)
-    frame.pvp:SetText(string.format("%s\nHKs today |cff66ff66%d|r   this week |cffffffff%d|r   lifetime |cffff8040%d|r\nHonor this week |cffffd100%d|r",
-        KR.PvP.RankName(pvp.rankNum) and ("|cffffd100" .. KR.PvP.RankName(pvp.rankNum) .. "|r (Rank " .. pvp.rankNum .. ")") or "Unranked",
-        pvp.todayHK, pvp.weekHK, pvp.lifetimeHK, pvp.weekHonor))
+    frame.pvp:SetText(PvPText(KR.PvP.Current(m.pvp)))
+    frame.raids:SetText(UI.RaiderCard.Summary(m))
 
     local notes = {}
     if m.note and m.note ~= "" then notes[#notes + 1] = "Public: |cffffffff" .. m.note .. "|r" end

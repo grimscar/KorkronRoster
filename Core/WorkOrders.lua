@@ -46,15 +46,7 @@ local function Shareable(o, now, g)
     return o.stamp >= now - RECENT and KR.DB:GetMember(o.requester, false, g) ~= nil
 end
 
-local function Truncate(s, n)
-    if #s <= n then return s end
-    while n > 0 and string.byte(s, n + 1) >= 128 and string.byte(s, n + 1) < 192 do n = n - 1 end
-    return string.sub(s, 1, n)
-end
-
-local function CleanNote(s)
-    return strtrim((string.gsub(tostring(s or ""), "[%^|\r\n]", "")))
-end
+local Truncate, CleanNote = KR.Truncate, KR.CleanNote
 
 local function Encode(cmd, o)
     local msg = table.concat({ cmd, o.requester, o.created, o.status, o.claimer or "", o.stamp, o.by,
@@ -176,10 +168,7 @@ local function Tell(o, text)
     end)
 end
 
-local function PlayerLink(name)
-    local m = KR.DB:GetMember(name)
-    return "|Hplayer:" .. (m and m.whisperTarget or name) .. "|h[" .. name .. "]|h"
-end
+local PlayerLink = KR.PlayerLink
 
 local function CanCraft(o)
     local e = Recipes.Find(o.prof, o.name)

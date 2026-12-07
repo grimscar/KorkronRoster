@@ -265,6 +265,19 @@ function UI.HourText(at)
     return (string.gsub(string.lower(date("%m/%d/%y ~%I%p", at)), "~0", "~"))
 end
 
+function UI.Money(copper)
+    local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+    local parts = {}
+    if g > 0 then parts[#parts + 1] = "|cffffd700" .. g .. "g|r" end
+    if s > 0 then parts[#parts + 1] = "|cffc7c7cf" .. s .. "s|r" end
+    if c > 0 or #parts == 0 then parts[#parts + 1] = "|cffeda55f" .. c .. "c|r" end
+    return table.concat(parts, " ")
+end
+
+function UI.ItemColor(link)
+    return link and (string.match(link, "^|c%x%x%x%x%x%x%x%x") or string.match(link, "^|cn[^:|]+:")) or "|cffffffff"
+end
+
 function UI.ClassName(classTag)
     local names = LOCALIZED_CLASS_NAMES_MALE
     return (names and names[classTag]) or (classTag and (classTag:sub(1, 1) .. classTag:sub(2):lower())) or ""
@@ -279,6 +292,31 @@ end
 function UI.PersonText(name, g)
     local m = name and KR.DB:GetMember(name, false, g)
     return m and UI.ColoredName(m) or ("|cff808080" .. (name or "") .. "|r")
+end
+
+function UI.OnlineText(m)
+    if m.online then return "|cff40ff40Online|r" .. ((m.zone and m.zone ~= "") and (" - " .. m.zone) or "") end
+    return "|cff9d9d9dOffline, last seen " .. KR.FormatAgo(m.lastOnline) .. "|r"
+end
+
+function UI.CardSection(frame, title, above, x, width)
+    local head = frame:CreateFontString(nil, "OVERLAY", "KorkronRosterFontNormal")
+    head:SetJustifyH("LEFT")
+    head:SetText(title)
+    head:SetPoint("TOPLEFT", above, "BOTTOMLEFT", x, -14)
+    local line = frame:CreateTexture(nil, "ARTWORK")
+    line:SetHeight(1)
+    line:SetPoint("LEFT", head, "RIGHT", 6, 0)
+    line:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
+    line:SetColorTexture(1, 0.82, 0, 0.25)
+    local body = frame:CreateFontString(nil, "OVERLAY", "KorkronRosterFontHighlightSmall")
+    body:SetJustifyH("LEFT")
+    body:SetWidth(width)
+    body:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 4, -6)
+    body:SetWordWrap(true)
+    body:SetSpacing(3)
+    body.head, body.line = head, line
+    return body
 end
 
 function UI.CraftersSorted(e, g)

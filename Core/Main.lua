@@ -53,9 +53,12 @@ local function RegisterGameEvents()
     KR:RegisterEvent("CRAFT_SHOW", craftHandler)
     KR:RegisterEvent("CRAFT_UPDATE", craftHandler)
 
-    for _, event in ipairs({ "PLAYER_PVP_KILLS_CHANGED", "PLAYER_PVP_RANK_CHANGED", "HONOR_CURRENCY_UPDATE" }) do
+    for _, event in ipairs({ "PLAYER_PVP_KILLS_CHANGED", "PLAYER_PVP_RANK_CHANGED", "HONOR_CURRENCY_UPDATE",
+        "MAJOR_FACTION_RENOWN_LEVEL_CHANGED", "UPDATE_FACTION" }) do
         KR:RegisterEvent(event, OnPvPChanged)
     end
+
+    KR:RegisterEvent("PLAYER_EQUIPMENT_CHANGED", function() Sync:ScheduleBroadcast() end)
 
     KR:RegisterEvent("GET_ITEM_INFO_RECEIVED", function()
         KR:Throttle("itemInfo", 1, function() KR:Fire("DATA_UPDATED") end)

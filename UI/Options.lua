@@ -73,6 +73,10 @@ local function Build()
         function() return not s.minimap.hide end, function(v) s.minimap.hide = not v UI.MinimapButton:Update() end)
     last = Checkbox(panel, last, "Show offline members", "Include offline guildmates in the roster window.",
         function() return s.showOffline end, function(v) s.showOffline = v UI.Main:Refresh() end)
+    last = Checkbox(panel, last, "Announce PvP rank-ups", "A line in chat when a guildmate reaches a new PvP rank.",
+        function() return s.pvpNotices end, function(v) s.pvpNotices = v end)
+    last = Checkbox(panel, last, "Tell me who's free for a group", "A line in chat when a guildmate near your level lists themselves in the Group Finder.",
+        function() return s.groupNotices end, function(v) s.groupNotices = v end)
     last = Checkbox(panel, last, "Debug messages", "Print sync and scan details to chat. Useful when reporting problems.",
         function() return s.debug end, function(v) s.debug = v end)
 

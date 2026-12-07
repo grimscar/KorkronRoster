@@ -38,12 +38,7 @@ local function Book()
 end
 
 function RaidPlans.CanEdit()
-    return KR.Ranks.MyIndex() == 0
-end
-
-local function FromGuildMaster(name)
-    local m = KR.DB:GetMember(name)
-    return m ~= nil and m.guildRankIndex == 0
+    return KR.Ranks.AmGuildMaster()
 end
 
 function RaidPlans.GuildMaster()
@@ -306,7 +301,7 @@ local function ApplyPlan(book, id, stamp, text)
 end
 
 Comm:RegisterHandler("RD", function(name, msg)
-    if not FromGuildMaster(name) then return end
+    if not KR.Ranks.IsGuildMaster(name) then return end
     local kind, key, stamp, i, n, data = string.match(msg, "^RD%^([MP])%^([%d%-]+)%^(%d+)%^(%d+)%^(%d+)%^(.*)$")
     stamp, i, n = tonumber(stamp), tonumber(i), tonumber(n)
     if not kind or n < 1 or n > MAX_PARTS or i < 1 or i > n or stamp > Now() + FUTURE then return end

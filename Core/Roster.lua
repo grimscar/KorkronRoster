@@ -15,6 +15,13 @@ function Roster:Request()
     end
 end
 
+local function RaceOf(guid)
+    if not KR.Text(guid) then return nil end
+    local _, _, race = GetPlayerInfoByGUID(guid)
+    race = KR.Text(race)
+    return race ~= "" and race or nil
+end
+
 function Roster:Scan()
     local g = IsInGuild() and KR.DB:GetGuild()
     if not g then return end
@@ -36,7 +43,7 @@ function Roster:Scan()
     end
 
     for i = 1, total do
-        local fullName, rankName, rankIndex, level, _, zone, note, officerNote, online, _, classTag = GetGuildRosterInfo(i)
+        local fullName, rankName, rankIndex, level, _, zone, note, officerNote, online, _, classTag, _, _, _, _, _, guid = GetGuildRosterInfo(i)
         local name = KR.NameKey(fullName)
         if name then
             listed = listed + 1
@@ -58,6 +65,7 @@ function Roster:Scan()
             m.officerNote = canViewOfficer and Read(officerNote, m.officerNote) or nil
             m.whisperTarget = fullName
             m.rosterName = fullName
+            m.race = RaceOf(guid) or m.race
             if online then
                 m.lastOnline = now
             elseif GetGuildRosterLastOnline then

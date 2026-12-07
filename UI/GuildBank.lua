@@ -27,14 +27,7 @@ local function Refresh()
     KR:Throttle("bankRefresh", 0.25, function() Pane:Refresh() end)
 end
 
-local function Money(copper)
-    local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
-    local parts = {}
-    if g > 0 then parts[#parts + 1] = "|cffffd700" .. g .. "g|r" end
-    if s > 0 then parts[#parts + 1] = "|cffc7c7cf" .. s .. "s|r" end
-    if c > 0 or #parts == 0 then parts[#parts + 1] = "|cffeda55f" .. c .. "c|r" end
-    return table.concat(parts, " ")
-end
+local Money = UI.Money
 
 local function NetMoney(copper)
     if copper < 0 then return "|cffe0604f-|r" .. Money(-copper) end
@@ -54,8 +47,7 @@ end
 local function ItemText(e)
     local _, link = KR.Recipes.ItemInfo(e.item)
     if not link then UI.PrimeItem(e.item) end
-    local color = link and string.match(link, "^|c%x%x%x%x%x%x%x%x") or "|cffffffff"
-    return color .. e.iname .. "|r", KR.Recipes.Icon({ itemID = e.item })
+    return UI.ItemColor(link) .. e.iname .. "|r", KR.Recipes.Icon({ itemID = e.item })
 end
 
 local function ItemLink(e)
@@ -445,6 +437,7 @@ local DAY_COLUMNS = TotalColumns({
 })
 
 local VIEWS = {
+    UI.BankStock.VIEW,
     { key = "log", label = "Log", columns = LOG_COLUMNS, rows = function(lines) return lines end, sort = { key = "at", asc = false } },
     {
         key = "people", label = "People", columns = PEOPLE_COLUMNS, rows = People, sort = { key = "lines", asc = false },
@@ -470,6 +463,7 @@ local DRILL = {
 }
 
 local function CurrentView()
+    if not GuildBank.CanView() then return VIEWS[1] end
     return Find(VIEWS, KR.db.settings.bankView) or VIEWS[1]
 end
 
@@ -774,6 +768,12 @@ local function BuildFilters()
     end)
     summary:SetScript("OnLeave", HideTip)
     pane.summary = summary
+
+    pane.history = { pane.person, pane.item, pane.what, pane.tab, clear, pane.range, pane.from, pane.to, summary }
+    UI.BankStock:Build(pane, function(top)
+        if top then list:ScrollToTop() end
+        Refresh()
+    end)
 end
 
 local function BuildList()
@@ -844,7 +844,14 @@ local function UpdateSummary(lines, oldest)
 end
 
 local function UpdateFilters(view)
-    for _, btn in ipairs(viewButtons) do Style.SetButtonKind(btn, btn.view == view.key) end
+    local officer = GuildBank.CanView()
+    for _, btn in ipairs(viewButtons) do
+        btn:SetShown(officer)
+        Style.SetButtonKind(btn, btn.view == view.key)
+    end
+    for _, w in ipairs(pane.history) do w:SetShown(not view.stock) end
+    UI.BankStock:Update(view.stock, officer and viewButtons[#viewButtons] or nil)
+    if view.stock then return end
     pane.what:SetText(Find(WHAT, filter.what).label)
     pane.tab:SetText(filter.tab and GuildBank.TabName(filter.tab) or "All bank tabs")
     pane.range:SetText(filter.range == "custom" and "Custom dates" or Find(RANGES, filter.range).label)
@@ -852,19 +859,28 @@ local function UpdateFilters(view)
     if not pane.to:HasFocus() then pane.to:SetText(BoxText(to)) end
 end
 
+local function HistoryRows(view)
+    from, to = Bounds()
+    local lines = Lines()
+    local oldest = Oldest()
+    UpdateSummary(lines, oldest)
+    return view.rows(lines), oldest and "Nothing matches these filters." or
+        "Nothing saved yet. The guild bank's logs are copied the next time you or a guildmate running Kor'kron Roster opens the guild bank."
+end
+
 function Pane:Refresh()
     if not pane or not pane:IsShown() then return end
     local view = CurrentView()
-    from, to = Bounds()
-    local lines = Lines()
-    local rows = view.rows(lines)
+    local rows, empty
+    if view.stock then
+        rows, empty = UI.BankStock.Rows(), UI.BankStock.EmptyText()
+    else
+        rows, empty = HistoryRows(view)
+    end
     Sort(view, rows)
     UpdateFilters(view)
     UpdateHeaders(view)
-    local oldest = Oldest()
-    UpdateSummary(lines, oldest)
     list:SetItems(rows)
     pane.empty:SetShown(#rows == 0)
-    pane.empty:SetText(oldest and "Nothing matches these filters." or
-        "Nothing saved yet. The guild bank's logs are copied the next time you or a guildmate running Kor'kron Roster opens the guild bank.")
+    pane.empty:SetText(empty)
 end

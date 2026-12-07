@@ -38,6 +38,15 @@ function Ranks.AmOfficer()
     return Ranks.IsManagerIndex(Ranks.MyIndex())
 end
 
+function Ranks.IsGuildMaster(name)
+    local m = KR.DB:GetMember(name)
+    return m ~= nil and m.guildRankIndex == 0
+end
+
+function Ranks.AmGuildMaster()
+    return Ranks.MyIndex() == 0
+end
+
 function Ranks.CanEdit(m)
     local mine = Ranks.MyIndex()
     return m ~= nil and not KR.IsMe(m.name) and Ranks.IsManagerIndex(mine)

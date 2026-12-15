@@ -18,6 +18,7 @@ local Board = {}
 Board.__index = Board
 
 local tab, ghost, drag
+local boards = {}
 
 local function Lower(s)
     return string.lower(s or "")
@@ -53,24 +54,49 @@ local function NameUnderCursor(list)
     end
 end
 
+local function WindowOf(frame)
+    local parent = frame:GetParent()
+    while parent and parent ~= UIParent do
+        frame, parent = parent, parent:GetParent()
+    end
+    return frame
+end
+
+local function BoardUnderCursor()
+    local top, level
+    for _, b in ipairs(boards) do
+        local win = WindowOf(b.pane)
+        if b.pane:IsVisible() and win:IsMouseOver() and (not top or win:GetFrameLevel() > level) then
+            top, level = b, win:GetFrameLevel()
+        end
+    end
+    return top
+end
+
+local function Target()
+    local board = BoardUnderCursor()
+    local z = board and board.plan and ZoneUnderCursor(board)
+    if z and (not z.pool or board.planId == drag.board.planId) then return board, z end
+end
+
 local function EndDrag()
-    for _, z in ipairs(drag.board.zones) do z.list.glow:Hide() end
+    if drag.over then drag.over.list.glow:Hide() end
     drag = nil
     ghost:Hide()
 end
 
 local function Drop()
     if not drag then return end
-    local board, name = drag.board, drag.name
-    local z = ZoneUnderCursor(board)
+    local from, name = drag.board, drag.name
+    local board, z = Target()
     local before = z and not z.pool and NameUnderCursor(z.list)
     EndDrag()
-    local plan = board.plan
-    if not z or not plan then return end
+    if not z then return end
     if z.pool then
-        RaidPlans.Remove(plan, name)
+        RaidPlans.Remove(board.plan, name)
     else
-        RaidPlans.Place(plan, name, z.role, z.bench, before or nil)
+        RaidPlans.Place(board.plan, name, z.role, z.bench, before or nil)
+        if board.planId ~= from.planId then RaidPlans.Remove(from.plan, name) end
     end
 end
 
@@ -117,7 +143,9 @@ local function CardTooltip(row)
     if board.clashes[row.name] then
         GameTooltip:AddLine("The same player as " .. board.clashes[row.name] .. ", also in this raid", 0.88, 0.38, 0.31, true)
     end
-    if board.plan and RaidPlans.CanEdit() then GameTooltip:AddLine("Drag to a role, or right-click to move", 0, 1, 0) end
+    if board.plan and RaidPlans.CanEdit() then
+        GameTooltip:AddLine("Drag to a role or to another plan's window, or right-click to move", 0, 1, 0, true)
+    end
     if m then GameTooltip:AddLine("Click for player card", 0, 1, 0) end
     GameTooltip:Show()
 end
@@ -194,8 +222,12 @@ local function BuildGhost()
         local scale = UIParent:GetEffectiveScale()
         self:ClearAllPoints()
         self:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / scale, y / scale)
-        local over = ZoneUnderCursor(drag.board)
-        for _, z in ipairs(drag.board.zones) do z.list.glow:SetShown(z == over) end
+        local _, over = Target()
+        if over ~= drag.over then
+            if drag.over then drag.over.list.glow:Hide() end
+            if over then over.list.glow:Show() end
+            drag.over = over
+        end
     end)
 end
 
@@ -429,6 +461,7 @@ function Planner.NewBoard(parent, paneName, prefix)
     board.pane:SetScript("OnSizeChanged", function() board:Layout() end)
     board.pane:SetScript("OnHide", function() if drag and drag.board == board then EndDrag() end end)
     if not ghost then BuildGhost() end
+    boards[#boards + 1] = board
     return board
 end
 
@@ -524,7 +557,7 @@ local function BuildPlanBar(pane)
     popOut:SetText("Pop out")
     popOut:SetScript("OnClick", function() KR.Safe(PopOut) end)
     popOut:SetScript("OnEnter", function(self)
-        Tip(self, "Pop out", "Open this plan in its own window. Pop out several plans to see them side by side: each window has its own member list.")
+        Tip(self, "Pop out", "Open this plan in its own window. Pop out several plans to see them side by side: each window has its own member list, and a name dragged from one plan onto another moves there.")
     end)
     popOut:SetScript("OnLeave", HideTip)
     pane.popOut = popOut

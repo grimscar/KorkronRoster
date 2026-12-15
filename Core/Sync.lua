@@ -106,6 +106,7 @@ function Sync:RequestAll()
     KR.RaidPlans.Request()
     KR.GuildBank.Request()
     KR.BankStock.Request()
+    KR.Consumables.Request()
     KR.GroupFinder.Request()
     return true
 end

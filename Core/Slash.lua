@@ -12,6 +12,7 @@ local function PrintHelp()
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/kr raids|r - raid planner: who's tanking, healing and on the bench")
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/kr group|r - group finder: who's free for a group, and list yourself")
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/kr bank|r - guild bank: what's in it now, and (officers) who put in and took out what")
+    DEFAULT_CHAT_FRAME:AddMessage(c .. "/kr consumes|r - your own consumables lists: what you want, what you have, what to gather")
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/kr sync|r - share your data and request the guild's")
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/kr options|r - open the options panel")
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/kr minimap|r - show or hide the minimap button")
@@ -86,6 +87,8 @@ local function HandleCommand(msg)
         KR.UI.Main:Show("GROUP")
     elseif cmd == "bank" or cmd == "gbank" then
         KR.UI.Main:Show("BANK")
+    elseif cmd == "consumes" or cmd == "consumables" then
+        KR.UI.MyConsumables:Toggle()
     elseif cmd == "sync" then
         KR.Roster:Request()
         if KR.Sync:RequestAll() then

@@ -58,7 +58,7 @@ local function ItemClick(r)
 end
 
 View.VIEW = {
-    key = "stock", label = "Stock", stock = true, sort = { key = "type", asc = true },
+    key = "stock", label = "Stock", everyone = true, panel = View, sort = { key = "type", asc = true },
     columns = {
         {
             id = "name", title = "Item", width = 300, asc = true, value = function(r) return Lower(r.name) end,
@@ -276,9 +276,9 @@ function View:Build(pane, onChange)
     pane.stockTab, pane.stockType, pane.stockOfficers, pane.stockSummary = controls.tab, controls.type, controls.officers, summary.text
 end
 
-function View:Update(shown, anchor)
-    for _, c in pairs(controls) do c:SetShown(shown) end
-    if not shown then return end
+function View:Update(view, anchor)
+    for _, c in pairs(controls) do c:SetShown(view ~= nil) end
+    if not view then return end
     controls.search:ClearAllPoints()
     if anchor then
         controls.search:SetPoint("LEFT", anchor, "RIGHT", 16, 0)

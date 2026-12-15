@@ -119,6 +119,8 @@ function DB:Init()
     db.raidPlans = db.raidPlans or {}
     db.bankLogs = db.bankLogs or {}
     db.bankStock = db.bankStock or {}
+    db.consumableTargets = db.consumableTargets or {}
+    db.myConsumables = db.myConsumables or { lists = {}, shown = {} }
     KR.db = db
 end
 

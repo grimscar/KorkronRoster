@@ -436,8 +436,12 @@ local DAY_COLUMNS = TotalColumns({
     },
 })
 
+local PANELS = { UI.BankStock, UI.BankConsumables }
+
 local VIEWS = {
     UI.BankStock.VIEW,
+    UI.BankConsumables.CONSUMABLES,
+    UI.BankConsumables.GATHER,
     { key = "log", label = "Log", columns = LOG_COLUMNS, rows = function(lines) return lines end, sort = { key = "at", asc = false } },
     {
         key = "people", label = "People", columns = PEOPLE_COLUMNS, rows = People, sort = { key = "lines", asc = false },
@@ -463,8 +467,9 @@ local DRILL = {
 }
 
 local function CurrentView()
-    if not GuildBank.CanView() then return VIEWS[1] end
-    return Find(VIEWS, KR.db.settings.bankView) or VIEWS[1]
+    local view = Find(VIEWS, KR.db.settings.bankView) or VIEWS[1]
+    if view.everyone or GuildBank.CanView() then return view end
+    return VIEWS[1]
 end
 
 local function Column(view, id)
@@ -722,10 +727,10 @@ end
 local function BuildFilters()
     local prev
     for _, v in ipairs(VIEWS) do
-        local btn = UI.Button(pane, 64)
+        local btn = UI.Button(pane, v.width or 64)
         if prev then btn:SetPoint("LEFT", prev, "RIGHT", 4, 0) else btn:SetPoint("TOPLEFT", 0, 0) end
         btn:SetText(v.label)
-        btn.view = v.key
+        btn.view, btn.everyone = v.key, v.everyone
         btn:SetScript("OnClick", function() KR.Safe(ShowView, v.key) end)
         viewButtons[#viewButtons + 1] = btn
         prev = btn
@@ -770,10 +775,12 @@ local function BuildFilters()
     pane.summary = summary
 
     pane.history = { pane.person, pane.item, pane.what, pane.tab, clear, pane.range, pane.from, pane.to, summary }
-    UI.BankStock:Build(pane, function(top)
-        if top then list:ScrollToTop() end
-        Refresh()
-    end)
+    for _, panel in ipairs(PANELS) do
+        panel:Build(pane, function(top)
+            if top then list:ScrollToTop() end
+            Refresh()
+        end)
+    end
 end
 
 local function BuildList()
@@ -845,13 +852,16 @@ end
 
 local function UpdateFilters(view)
     local officer = GuildBank.CanView()
+    local last
     for _, btn in ipairs(viewButtons) do
-        btn:SetShown(officer)
+        local shown = officer or btn.everyone
+        btn:SetShown(shown)
+        if shown then last = btn end
         Style.SetButtonKind(btn, btn.view == view.key)
     end
-    for _, w in ipairs(pane.history) do w:SetShown(not view.stock) end
-    UI.BankStock:Update(view.stock, officer and viewButtons[#viewButtons] or nil)
-    if view.stock then return end
+    for _, w in ipairs(pane.history) do w:SetShown(not view.panel) end
+    for _, panel in ipairs(PANELS) do panel:Update(view.panel == panel and view or nil, last) end
+    if view.panel then return end
     pane.what:SetText(Find(WHAT, filter.what).label)
     pane.tab:SetText(filter.tab and GuildBank.TabName(filter.tab) or "All bank tabs")
     pane.range:SetText(filter.range == "custom" and "Custom dates" or Find(RANGES, filter.range).label)
@@ -872,8 +882,8 @@ function Pane:Refresh()
     if not pane or not pane:IsShown() then return end
     local view = CurrentView()
     local rows, empty
-    if view.stock then
-        rows, empty = UI.BankStock.Rows(), UI.BankStock.EmptyText()
+    if view.panel then
+        rows, empty = view.panel.Rows(view), view.panel.EmptyText(view)
     else
         rows, empty = HistoryRows(view)
     end

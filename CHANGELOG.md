@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.14.0
+- **Raid consumables in the Guild Bank tab**, for everyone:
+  - **Consumables:** every raid consumable for all 27 specs, with how many the guild bank holds, a target, how many are short and how many crafts that takes, how it's made and which guildmates can craft it. Hover one to see which specs use it.
+  - **Officers set the targets** (Hearth-Caller and up): click a Target and type how many the bank should keep. Targets reach the whole guild, and anyone who logs in later gets them from an officer.
+  - **Gather list:** what's short, turned into the raw materials to gather or buy (grouped by where they come from, less what's already in the bank) and the parts to craft first. Crafts round up, so recipes that make two or three at a time are counted the way crafters make them.
+  - The recipes come from the game's own data, so Forever's new consumables and their recipes are included, along with the latest patch's cheaper alchemy recipes (a Flask of the Titans now takes 20 Gromsblood and 6 Stonescale Oil).
+- **My Consumables** (`/kr consumes`, or **My lists** on the Guild Bank tab's Consumables and Gather list views): your own consumables lists, separate from the guild bank's. Only you see them.
+  - **One list per character or spec**, as many as you like: "Prot Warrior", "Fury Warrior", "Holy Priest" and so on. **New** starts one empty or from a spec's guide, with one of each kind of consumable the guide names so none replaces another; then you set how many of each you want. **Copy**, **Rename** and **Delete** too. Each character opens on the list it used last.
+  - **My list** shows how many you want, how many this character has in its bags and bank, what's short and the crafts it takes. **Add consumables** puts any raid consumable on the list or takes it off.
+  - **Gather list:** the raw materials to gather or buy for what's short, less what you carry, and the parts to craft first. It follows your bags as you loot.
+  - On a list started from a spec's guide, hovering a consumable shows what on your list it doesn't stack with, the guide's other choices for the same buff, or when it's situational. When two that don't stack are both on the list (Juju Power and Elixir of the Grizzly, say), the guide's lower choice is marked **(fallback)**.
+- **Raid plan windows:** drag a name from one plan's window onto a column in another plan's window to move them there: they go into that plan in the role you drop them on and come off the plan they were in. A name dragged from a window's member list goes straight into whichever plan you drop it on. If they're already in that plan, they just move to where you dropped them. Where windows overlap, the one in front takes the drop.
+
 ## 2.13.0
 - **Raid attendance**, from Kor'kron Loot 1.7.0, which records who's in each raid while its loot master runs soft reserves. Install or update Kor'kron Loot to see it.
   - **Player cards** have a **Raids** section: this month's raids attended out of the raids that count, and the last raid. Its **Raider Card** button opens the full picture.

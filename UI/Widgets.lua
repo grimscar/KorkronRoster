@@ -265,13 +265,19 @@ function UI.HourText(at)
     return (string.gsub(string.lower(date("%m/%d/%y ~%I%p", at)), "~0", "~"))
 end
 
-function UI.Money(copper)
+local COIN_COLORS = { g = "|cffffd700", s = "|cffc7c7cf", c = "|cffeda55f" }
+
+function UI.Money(copper, color)
     local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
     local parts = {}
-    if g > 0 then parts[#parts + 1] = "|cffffd700" .. g .. "g|r" end
-    if s > 0 then parts[#parts + 1] = "|cffc7c7cf" .. s .. "s|r" end
-    if c > 0 or #parts == 0 then parts[#parts + 1] = "|cffeda55f" .. c .. "c|r" end
-    return table.concat(parts, " ")
+    local function Add(n, coin)
+        parts[#parts + 1] = color and (n .. coin) or (COIN_COLORS[coin] .. n .. coin .. "|r")
+    end
+    if g > 0 then Add(g, "g") end
+    if s > 0 then Add(s, "s") end
+    if c > 0 or #parts == 0 then Add(c, "c") end
+    local text = table.concat(parts, " ")
+    return color and (color .. text .. "|r") or text
 end
 
 function UI.ItemColor(link)

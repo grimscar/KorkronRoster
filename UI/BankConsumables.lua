@@ -1,12 +1,14 @@
 local _, KR = ...
 
 local UI = KR.UI
-local Consumables = KR.Consumables
+local Consumables, Prices = KR.Consumables, KR.Prices
 local Data = KR.ConsumableData
 local View = {}
 UI.BankConsumables = View
 
 local SHOWN_CRAFTERS = 3
+local NONE = "|cff606060-|r"
+local PLAIN, CHEAPER = "|cffffffff", "|cff40ff40"
 local SHOW = {
     { key = "all", label = "All consumables" },
     { key = "target", label = "With a target" },
@@ -139,15 +141,127 @@ local function CraftsTip(cell, r)
     GameTooltip:Show()
 end
 
+local function Price(copper, color)
+    return UI.Money(math.floor(copper + 0.5), color)
+end
+
+local function AgeText(days)
+    if days == 0 then return "today" end
+    if days == 1 then return "yesterday" end
+    if days then return days .. " days ago" end
+    return "a while ago"
+end
+
+local function PriceLine(id)
+    local price, kind, age = Prices.Of(id)
+    if kind == "vendor" then return "Sold by vendors: the game's list price. Reputation can take some off." end
+    if price then return "The lowest buyout Auctionator saw at the auction house, " .. AgeText(age) .. "." end
+    if Prices.HaveAuctions() then return "Auctionator hasn't seen it at the auction house." end
+    return "Auction house prices come from the Auctionator addon, which isn't running."
+end
+
+local function PriceTip(cell, title, id)
+    GameTooltip:SetOwner(cell, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(title)
+    GameTooltip:AddLine(PriceLine(id), 1, 1, 1, true)
+    GameTooltip:Show()
+end
+
+local function Priced(row)
+    row.buy = Prices.Of(row.item)
+    row.craft, row.craftMissing = Prices.Craft(row.item)
+    if row.buy and row.craft and row.craftMissing == 0 and row.buy ~= row.craft then
+        row.cheaper = row.buy < row.craft and "buy" or "craft"
+    end
+    return row
+end
+
+local function BuyText(r)
+    if not r.buy then return NONE end
+    return Price(r.buy, r.cheaper == "buy" and CHEAPER or PLAIN)
+end
+
+local function CraftText(r)
+    if not r.craft then return "" end
+    if r.craftMissing > 0 then return NONE end
+    return Price(r.craft, r.cheaper == "craft" and CHEAPER or PLAIN)
+end
+
+local function BuyTip(cell, r)
+    PriceTip(cell, "Buy one", r.item)
+end
+
+local function Count(n)
+    return (string.gsub(string.format("%.2f", n), "%.?0+$", ""))
+end
+
+local function CraftTip(cell, r)
+    local _, missing, materials = Prices.Craft(r.item)
+    if not materials then return end
+    GameTooltip:SetOwner(cell, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("Craft one")
+    GameTooltip:AddLine("Its raw materials, at auction house and vendor prices:", 1, 1, 1, true)
+    for _, m in ipairs(Data.materials) do
+        local n = materials[m.id]
+        if n then
+            local price, kind = Prices.Of(m.id)
+            local cost = price and (Price(n * price) .. (kind == "vendor" and " |cff9d9d9d(vendor)|r" or "")) or NONE
+            GameTooltip:AddDoubleLine(Count(n) .. " " .. m.name, cost, 1, 1, 1, 1, 1, 1)
+        end
+    end
+    if missing > 0 then GameTooltip:AddLine("No total while a material has no price.", 0.6, 0.6, 0.6, true) end
+    GameTooltip:Show()
+end
+
+local function CraftValue(r)
+    return (r.craft and r.craftMissing == 0) and r.craft or -1
+end
+
+local function UnitPriceText(r)
+    if r.part then return "" end
+    return r.price and Price(r.price) or NONE
+end
+
+local function CostText(r)
+    if r.part then return "" end
+    if not r.price or r.p.short == 0 then return NONE end
+    return Price(r.p.short * r.price)
+end
+
+local function UnitPriceTip(cell, r)
+    if not r.part then PriceTip(cell, "Price of one", r.item) end
+end
+
+local function TotalText(total)
+    if total.missing == 0 then return Price(total.cost) end
+    if total.missing == total.count then return "no prices yet" end
+    return Price(total.cost) .. " (" .. total.missing .. " without a price)"
+end
+
+local function AuctionsNote()
+    if Prices.HaveAuctions() then return "" end
+    return "  |  auction house prices need Auctionator"
+end
+
+function View.ShortCosts(plan)
+    local buy, materials = Prices.Totals(plan)
+    if buy.count == 0 then return "" end
+    local text = "  |  to buy what's short: " .. TotalText(buy)
+    if materials.count > 0 then text = text .. "  |  its materials: " .. TotalText(materials) end
+    return text .. AuctionsNote()
+end
+
 View.Number, View.NameText, View.ItemClick, View.EditBoxOf = Number, NameText, ItemClick, EditBoxOf
 View.CraftersText, View.CraftersTip, View.CraftsTip = CraftersText, CraftersTip, CraftsTip
+View.Priced, View.BuyText, View.CraftText, View.BuyTip, View.CraftTip = Priced, BuyText, CraftText, BuyTip, CraftTip
+View.UnitPriceText, View.CostText, View.UnitPriceTip = UnitPriceText, CostText, UnitPriceTip
 
 View.CONSUMABLES = {
     key = "consumables", label = "Consumables", width = 96, everyone = true, panel = View, sort = { key = "cat", asc = true },
     columns = {
         { id = "name", title = "Consumable", width = 240, asc = true, value = function(r) return Lower(r.name) end,
             text = NameText, tip = ConsumableTip, click = ItemClick },
-        { id = "cat", title = "Category", width = 130, asc = true, value = function(r) return r.order end,
+        { id = "cat", title = "Category", width = 115, asc = true, value = function(r) return r.order end,
             text = function(r) return "|cffcfc5b4" .. Data.categories[r.c.cat] .. "|r" end },
         { id = "have", title = "In bank", width = 64, align = "CENTER", value = function(r) return r.p.have end,
             text = function(r) return Number(r.p.have) end },
@@ -157,9 +271,12 @@ View.CONSUMABLES = {
             text = function(r) return Number(r.p.short, "|cffe0604f") end },
         { id = "crafts", title = "Crafts", width = 60, align = "CENTER", value = function(r) return r.p.crafts end,
             text = function(r) return r.c.makes and Number(r.p.crafts) or "" end, tip = CraftsTip },
-        { id = "by", title = "Made by", width = 250, asc = true, value = function(r) return Lower(r.c.by) end,
+        { id = "buy", title = "Buy", width = 80, align = "CENTER", value = function(r) return r.buy or -1 end,
+            text = BuyText, tip = BuyTip },
+        { id = "craft", title = "Craft", width = 80, align = "CENTER", value = CraftValue, text = CraftText, tip = CraftTip },
+        { id = "by", title = "Made by", width = 190, asc = true, value = function(r) return Lower(r.c.by) end,
             text = function(r) return "|cffcfc5b4" .. r.c.by .. "|r" end },
-        { id = "crafters", title = "Guild crafters", width = 280, value = function(r) return #Consumables.Crafters(r.item) end,
+        { id = "crafters", title = "Guild crafters", width = 225, value = function(r) return #Consumables.Crafters(r.item) end,
             text = CraftersText, tip = CraftersTip },
     },
     tiebreak = function(a, b) return a.order < b.order end,
@@ -174,7 +291,7 @@ View.GATHER = {
                 GameTooltip:SetItemByID(r.item)
                 GameTooltip:Show()
             end },
-        { id = "what", title = "Where from", width = 290, asc = true, value = function(r) return r.order end,
+        { id = "what", title = "Where from", width = 230, asc = true, value = function(r) return r.order end,
             text = function(r) return "|cffcfc5b4" .. r.what .. "|r" end },
         { id = "need", title = "Needed", width = 70, align = "CENTER", value = function(r) return r.p.need end,
             text = function(r) return Number(r.p.need) end },
@@ -182,9 +299,13 @@ View.GATHER = {
             text = function(r) return Number(r.p.have) end },
         { id = "short", title = "Still needed", width = 90, align = "CENTER", value = function(r) return r.p.short end,
             text = function(r) return Number(r.p.short, "|cffe0604f") end },
+        { id = "price", title = "Price", width = 80, align = "CENTER", value = function(r) return r.price or -1 end,
+            text = UnitPriceText, tip = UnitPriceTip },
+        { id = "cost", title = "Cost", width = 90, align = "CENTER", value = function(r) return r.price and r.p.short * r.price or -1 end,
+            text = CostText },
         { id = "crafts", title = "Crafts", width = 60, align = "CENTER", value = function(r) return r.p.crafts or 0 end,
             text = function(r) return r.part and Number(r.p.crafts) or "" end },
-        { id = "crafters", title = "Guild crafters", width = 280, value = function(r) return #Consumables.Crafters(r.item) end,
+        { id = "crafters", title = "Guild crafters", width = 250, value = function(r) return #Consumables.Crafters(r.item) end,
             text = function(r) return r.part and CraftersText(r) or "" end, tip = CraftersTip },
     },
     tiebreak = function(a, b) return a.order < b.order end,
@@ -198,7 +319,7 @@ local function ConsumableRows()
         if (not filter.cat or filter.cat == c.cat)
             and (filter.search == "" or string.find(Lower(c.name), filter.search, 1, true))
             and (filter.show == "all" or (filter.show == "target" and p.target > 0) or (filter.show == "short" and p.short > 0)) then
-            rows[#rows + 1] = { item = c.id, name = c.name, c = c, p = p, order = c.cat * 1000 + i }
+            rows[#rows + 1] = Priced({ item = c.id, name = c.name, c = c, p = p, order = c.cat * 1000 + i })
         end
     end
     return rows
@@ -212,7 +333,7 @@ function View.GatherRows(plan, search)
         end
     end
     for i, m in ipairs(Data.materials) do
-        Add({ item = m.id, name = m.name, what = m.source, p = plan.materials[m.id], order = i })
+        Add({ item = m.id, name = m.name, what = m.source, p = plan.materials[m.id], order = i, price = Prices.Of(m.id) })
     end
     for i, part in ipairs(Data.parts) do
         Add({ item = part.id, name = part.name, what = "Craft first: " .. part.by, part = part, p = plan.parts[part.id],
@@ -250,8 +371,11 @@ function View.GatherSummary(plan)
     for _, p in pairs(plan.parts) do
         if p.crafts > 0 then parts = parts + 1 end
     end
-    return string.format("To gather or buy: %d %s, %d in all  |  to craft first: %d %s", kinds,
+    local text = string.format("To gather or buy: %d %s, %d in all  |  to craft first: %d %s", kinds,
         kinds == 1 and "material" or "materials", items, parts, parts == 1 and "part" or "parts")
+    local _, materials = Prices.Totals(plan)
+    if materials.count == 0 then return text end
+    return text .. "  |  buying them all: " .. TotalText(materials) .. AuctionsNote()
 end
 
 local function SummaryText(view)
@@ -262,7 +386,7 @@ local function SummaryText(view)
         if p.target > 0 then targets = targets + 1 end
         if p.short > 0 then short = short + 1 end
     end
-    local text = string.format("%d with a target, %d short", targets, short)
+    local text = string.format("%d with a target, %d short", targets, short) .. View.ShortCosts(plan)
     if Consumables.CanSet() then return text .. "  |  click a Target to set it" end
     return text .. "  |  officers set the targets"
 end
@@ -274,10 +398,15 @@ local function SummaryTip(owner, view)
         GameTooltip:AddLine("Everything the guild needs to make what's short of its targets, down to raw materials, less "
             .. "what's already in the guild bank. Crafts round up at every step, and parts are made before what takes "
             .. "them.", 1, 1, 1, true)
+        GameTooltip:AddLine("Price is one material at the auction house (Auctionator's prices) or a vendor; Cost is "
+            .. "what's still needed at that price.", 1, 1, 1, true)
     else
         GameTooltip:AddLine("Raid consumables")
         GameTooltip:AddLine("In bank counts the guild bank as the Stock view shows it; Short is the target less what's in "
             .. "the bank.", 1, 1, 1, true)
+        GameTooltip:AddLine("Buy is one bought at the auction house, at the lowest buyout Auctionator saw; Craft is one "
+            .. "made from its raw materials, at auction house and vendor prices. The cheaper of the two is green.",
+            1, 1, 1, true)
     end
     GameTooltip:AddLine("Recipes from the game's own data (build " .. Data.build .. ").", 0.6, 0.6, 0.6, true)
     GameTooltip:Show()

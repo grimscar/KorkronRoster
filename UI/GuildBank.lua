@@ -6,7 +6,7 @@ local Pane = {}
 UI.GuildBank = Pane
 
 local ROW = 20
-local MAX_COLUMNS = 9
+local MAX_COLUMNS = 10
 local FILTER2_Y = -26
 local HEAD_Y = -52
 local LIST_Y = -74

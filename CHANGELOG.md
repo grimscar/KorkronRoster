@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.15.0
+- **Prices for raid consumables**, on the Guild Bank tab's Consumables and Gather list views and in My Consumables:
+  - **Buy** is what one costs at the auction house, and **Craft** is what its raw materials cost. The cheaper of the two shows in green. Hover Craft to see each material for one and its price.
+  - The **Gather list** shows each material's price and what the amount still needed costs, and its summary line adds it all up.
+  - The summary line of the Consumables view and of My list adds up what's short: what buying it would cost, and what its materials would cost.
+  - Auction house prices come from **Auctionator**: the lowest buyout it saw the last time you searched for or scanned the item (hover a price to see how old it is). They update as soon as Auctionator finishes a search. Without Auctionator, only materials sold by vendors have a price.
+  - Materials sold by vendors (vials, spices, thread and so on) always have a price: the game's own list price. Your reputation with a vendor can make it a little cheaper.
+  - Anything without a price shows "-", and the totals say how many items have no price. Some consumables bind when picked up (Juju Power, the Blasted Lands buffs) and are never on the auction house.
+- The My Consumables window is wider to make room for the prices.
+
 ## 2.14.0
 - **Raid consumables in the Guild Bank tab**, for everyone:
   - **Consumables:** every raid consumable for all 27 specs, with how many the guild bank holds, a target, how many are short and how many crafts that takes, how it's made and which guildmates can craft it. Hover one to see which specs use it.

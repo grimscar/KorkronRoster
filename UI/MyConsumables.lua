@@ -6,9 +6,9 @@ local Cells = UI.BankConsumables
 local Window = {}
 UI.MyConsumables = Window
 
-local WIDTH, HEIGHT = 930, 480
+local WIDTH, HEIGHT = 1060, 480
 local ROW = 20
-local MAX_COLUMNS = 7
+local MAX_COLUMNS = 9
 local FILTER_Y = Style.TOP - 28
 local HEAD_Y = Style.TOP - 56
 local CHECK = "Interface\\Buttons\\UI-CheckBox-Check"
@@ -161,19 +161,22 @@ local NAME = { title = "Consumable", width = 250, text = NameText, tip = Consuma
 local WANT = { title = "Want", width = 56, align = "CENTER", text = WantText, tip = WantTip, click = WantClick }
 local HAVE = { title = "Have", width = 56, align = "CENTER", text = function(r) return Cells.Number(r.p.have) end,
     tip = HaveTip }
-local MADE_BY = { title = "Made by", width = 170, text = function(r) return Beige(r.c.by) end }
+local MADE_BY = { title = "Made by", width = 160, text = function(r) return Beige(r.c.by) end }
 
 local VIEWS = {
     {
         key = "list", label = "My list", width = 70,
-        tip = "The consumables on this list: how many you want, have and are short of, and how they're made.",
+        tip = "The consumables on this list: how many you want, have and are short of, what one costs to buy or "
+            .. "craft (the cheaper in green), and how they're made.",
         columns = {
             NAME, WANT, HAVE,
             { title = "Short", width = 56, align = "CENTER", text = function(r) return Cells.Number(r.p.short, "|cffe0604f") end },
             { title = "Crafts", width = 56, align = "CENTER", tip = Cells.CraftsTip,
                 text = function(r) return r.c.makes and Cells.Number(r.p.crafts) or "" end },
+            { title = "Buy", width = 80, align = "CENTER", text = Cells.BuyText, tip = Cells.BuyTip },
+            { title = "Craft", width = 80, align = "CENTER", text = Cells.CraftText, tip = Cells.CraftTip },
             MADE_BY,
-            { title = "Guild crafters", width = 220, text = Cells.CraftersText, tip = Cells.CraftersTip },
+            { title = "Guild crafters", width = 200, text = Cells.CraftersText, tip = Cells.CraftersTip },
         },
     },
     {
@@ -188,15 +191,18 @@ local VIEWS = {
     },
     {
         key = "gather", label = "Gather list", width = 86,
-        tip = "The raw materials to gather or buy for what this list is short of, then the parts to craft first.",
+        tip = "The raw materials to gather or buy for what this list is short of, with what buying them costs, then the "
+            .. "parts to craft first.",
         columns = {
             { title = "Material or part", width = 220, text = Cells.NameText, click = Cells.ItemClick,
                 tip = function(cell, r) UI.ItemTooltip(cell, { itemID = r.item }) end },
-            { title = "Where from", width = 220, text = function(r) return Beige(r.what) end },
+            { title = "Where from", width = 190, text = function(r) return Beige(r.what) end },
             { title = "Needed", width = 64, align = "CENTER", text = function(r) return Cells.Number(r.p.need) end },
             { title = "Have", width = 56, align = "CENTER", text = function(r) return Cells.Number(r.p.have) end, tip = HaveTip },
             { title = "Still needed", width = 84, align = "CENTER",
                 text = function(r) return Cells.Number(r.p.short, "|cffe0604f") end },
+            { title = "Price", width = 80, align = "CENTER", text = Cells.UnitPriceText, tip = Cells.UnitPriceTip },
+            { title = "Cost", width = 84, align = "CENTER", text = Cells.CostText },
             { title = "Crafts", width = 56, align = "CENTER", text = function(r) return r.part and Cells.Number(r.p.crafts) or "" end },
             { title = "Guild crafters", width = 160, text = function(r) return r.part and Cells.CraftersText(r) or "" end,
                 tip = Cells.CraftersTip },
@@ -216,8 +222,8 @@ local function ConsumableRows(plan)
         local want = shown.wants[c.id]
         if (adding or want) and (not adding or not filter.cat or filter.cat == c.cat)
             and (filter.search == "" or string.find(Lower(c.name), filter.search, 1, true)) then
-            rows[#rows + 1] = { item = c.id, name = c.name, c = c, p = plan.consumables[c.id], want = want,
-                fallback = Mine.IsFallback(shown, c.id) }
+            rows[#rows + 1] = Cells.Priced({ item = c.id, name = c.name, c = c, p = plan.consumables[c.id], want = want,
+                fallback = Mine.IsFallback(shown, c.id) })
         end
     end
     return rows
@@ -249,7 +255,7 @@ local function StatusText(plan)
     end
     local text = string.format("%d on this list, %d short", on, short)
     if unset > 0 then text = text .. string.format(", %d without a number yet", unset) end
-    return text .. "  |  Have counts this character's bags and bank"
+    return text .. Cells.ShortCosts(plan) .. "  |  Have counts this character's bags and bank"
 end
 
 local function Select(l)
@@ -532,6 +538,9 @@ local function Build()
     BuildTable()
     frame.status = frame:CreateFontString(nil, "OVERLAY", "KorkronRosterFontHighlightSmall")
     frame.status:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 11)
+    frame.status:SetPoint("RIGHT", frame, "RIGHT", -28, 0)
+    frame.status:SetJustifyH("LEFT")
+    frame.status:SetWordWrap(false)
     UI.SizeGrip(frame, "BOTTOM")
 end
 

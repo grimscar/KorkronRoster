@@ -123,6 +123,25 @@ function Consumables.Plan()
     return Consumables.PlanFor(Consumables.Target, Consumables.InBank())
 end
 
+local function AddMaterials(recipe, crafts, into)
+    for _, t in ipairs(recipe.takes) do
+        local part = partOf[t[1]]
+        if part then
+            AddMaterials(part, crafts * t[2] / part.makes, into)
+        else
+            into[t[1]] = (into[t[1]] or 0) + crafts * t[2]
+        end
+    end
+end
+
+function Consumables.MaterialsForOne(id)
+    local c = consumableOf[id]
+    if not (c and c.takes) then return nil end
+    local materials = {}
+    AddMaterials(c, 1 / c.makes, materials)
+    return materials
+end
+
 function Consumables.Crafters(id)
     local entry = Recipes.GetIndex().byItem[id]
     return entry and entry.crafters or {}

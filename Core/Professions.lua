@@ -3,6 +3,8 @@ local _, KR = ...
 local Prof = {}
 KR.Professions = Prof
 
+local Now = GetServerTime or time
+
 local function SlotSignature(p)
     local parts = {}
     for _, slot in ipairs(KR.PROF_SLOTS) do
@@ -303,7 +305,7 @@ local function Record(skillName, rank, maxRank, recipes)
         if (rank or 0) > 0 then slot.rank = rank end
         if (maxRank or 0) > 0 then slot.max = maxRank end
     end
-    local changed = KR.Recipes.Store(p, skillName, recipes, true)
+    local changed = KR.Recipes.Store(p, skillName, recipes, true, Now())
     KR:Debug("Scanned %s: %s recipes%s.", skillName, #recipes, changed and " (changed)" or "")
     return changed
 end

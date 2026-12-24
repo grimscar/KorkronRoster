@@ -192,11 +192,12 @@ local VIEWS = {
     {
         key = "gather", label = "Gather list", width = 86,
         tip = "The raw materials to gather or buy for what this list is short of, with what buying them costs, then the "
-            .. "parts to craft first.",
+            .. "parts to craft first. Click a part's Where from to buy it ready-made instead.",
         columns = {
             { title = "Material or part", width = 220, text = Cells.NameText, click = Cells.ItemClick,
                 tip = function(cell, r) UI.ItemTooltip(cell, { itemID = r.item }) end },
-            { title = "Where from", width = 190, text = function(r) return Beige(r.what) end },
+            { title = "Where from", width = 190, text = function(r) return Beige(r.what) end, tip = Cells.WhereTip,
+                click = Cells.WhereClick },
             { title = "Needed", width = 64, align = "CENTER", text = function(r) return Cells.Number(r.p.need) end },
             { title = "Have", width = 56, align = "CENTER", text = function(r) return Cells.Number(r.p.have) end, tip = HaveTip },
             { title = "Still needed", width = 84, align = "CENTER",

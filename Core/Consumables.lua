@@ -86,6 +86,39 @@ function Consumables.InBank()
     return counts
 end
 
+local function Scanned(built)
+    local seen = Recipes.GetIndex().newest[built.id]
+    if not seen or seen.scanned <= (Data.stamp or 0) then return nil end
+    local wanted, takes = {}, {}
+    for _, t in ipairs(built.takes) do wanted[t[1]] = t[2] end
+    local same = #seen.recipe.reagents == #built.takes
+    for _, rg in ipairs(seen.recipe.reagents) do
+        local part = rg.itemID and partOf[rg.itemID]
+        if not rg.itemID or rg.count < 1 or (built.step and part and part.step >= built.step) then return nil end
+        takes[#takes + 1] = { rg.itemID, rg.count }
+        same = same and wanted[rg.itemID] == rg.count
+    end
+    if #takes == 0 or same then return nil end
+    return { id = built.id, name = built.name, by = built.by, makes = built.makes, step = built.step, takes = takes,
+        scanned = seen.scanned, crafter = seen.by }
+end
+
+function Consumables.Recipe(id)
+    local built = consumableOf[id] or partOf[id]
+    if not (built and built.takes) then return built end
+    return Scanned(built) or built
+end
+
+function Consumables.BuyPart(id)
+    return KR.db.settings.buyParts[id] == true
+end
+
+function Consumables.SetBuyPart(id, buy)
+    if not partOf[id] then return end
+    KR.db.settings.buyParts[id] = buy or nil
+    KR:Fire("DATA_UPDATED")
+end
+
 local function Takes(recipe, crafts, need, raw)
     for _, t in ipairs(recipe.takes) do
         local into = partOf[t[1]] and need or raw
@@ -100,7 +133,7 @@ function Consumables.PlanFor(targetOf, stock)
         local target, have = targetOf(c.id), stock[c.id] or 0
         local short = math.max(0, target - have)
         local crafts = c.makes and math.ceil(short / c.makes) or 0
-        if crafts > 0 then Takes(c, crafts, need, raw) end
+        if crafts > 0 then Takes(Consumables.Recipe(c.id), crafts, need, raw) end
         plan.consumables[c.id] = { target = target, have = have, short = short, crafts = crafts }
     end
     for i = #Data.parts, 1, -1 do
@@ -108,13 +141,20 @@ function Consumables.PlanFor(targetOf, stock)
         local needed = need[p.id] or 0
         local have = math.max(0, (stock[p.id] or 0) - targetOf(p.id))
         local short = math.max(0, needed - have)
-        local crafts = math.ceil(short / p.makes)
-        if crafts > 0 then Takes(p, crafts, need, raw) end
-        plan.parts[p.id] = { need = needed, have = have, short = short, crafts = crafts }
+        local buy = Consumables.BuyPart(p.id)
+        local crafts = buy and 0 or math.ceil(short / p.makes)
+        if crafts > 0 then Takes(Consumables.Recipe(p.id), crafts, need, raw) end
+        plan.parts[p.id] = { need = needed, have = have, short = short, crafts = crafts, buy = buy }
     end
     for _, m in ipairs(Data.materials) do
         local needed, have = raw[m.id] or 0, stock[m.id] or 0
         plan.materials[m.id] = { need = needed, have = have, short = math.max(0, needed - have) }
+    end
+    for id, needed in pairs(raw) do
+        if not plan.materials[id] then
+            local have = stock[id] or 0
+            plan.materials[id] = { need = needed, have = have, short = math.max(0, needed - have), extra = true }
+        end
     end
     return plan
 end
@@ -126,8 +166,8 @@ end
 local function AddMaterials(recipe, crafts, into)
     for _, t in ipairs(recipe.takes) do
         local part = partOf[t[1]]
-        if part then
-            AddMaterials(part, crafts * t[2] / part.makes, into)
+        if part and not Consumables.BuyPart(part.id) then
+            AddMaterials(Consumables.Recipe(part.id), crafts * t[2] / part.makes, into)
         else
             into[t[1]] = (into[t[1]] or 0) + crafts * t[2]
         end
@@ -135,10 +175,10 @@ local function AddMaterials(recipe, crafts, into)
 end
 
 function Consumables.MaterialsForOne(id)
-    local c = consumableOf[id]
-    if not (c and c.takes) then return nil end
+    local made = consumableOf[id] or partOf[id]
+    if not (made and made.takes) then return nil end
     local materials = {}
-    AddMaterials(c, 1 / c.makes, materials)
+    AddMaterials(Consumables.Recipe(id), 1 / made.makes, materials)
     return materials
 end
 

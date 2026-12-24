@@ -49,6 +49,9 @@ function Prices.Totals(plan)
     local buy, materials = { count = 0, cost = 0, missing = 0 }, { count = 0, cost = 0, missing = 0 }
     for id, p in pairs(plan.consumables) do AddShort(buy, id, p.short) end
     for id, p in pairs(plan.materials) do AddShort(materials, id, p.short) end
+    for id, p in pairs(plan.parts) do
+        if p.buy then AddShort(materials, id, p.short) end
+    end
     return buy, materials
 end
 

@@ -121,7 +121,15 @@ function Recipes.Deserialize(str)
     return list
 end
 
-function Recipes.Store(rec, profName, rawList, merge)
+function Recipes.SetScanned(rec, profName, scanned)
+    local data = rec.recipes and rec.recipes[profName]
+    if not (data and scanned) or (data.scanned or 0) >= scanned then return false end
+    data.scanned = scanned
+    Recipes.InvalidateIndex()
+    return true
+end
+
+function Recipes.Store(rec, profName, rawList, merge, scanned)
     rec.recipes = rec.recipes or {}
     local existing = rec.recipes[profName]
     local combined = rawList
@@ -135,18 +143,19 @@ function Recipes.Store(rec, profName, rawList, merge)
     local hash = Recipes.Hash(Recipes.Serialize(list))
     if existing and existing.hash == hash then
         existing.list = list
+        Recipes.SetScanned(rec, profName, scanned)
         return false
     end
-    rec.recipes[profName] = { hash = hash, count = #list, updated = time(), list = list }
+    rec.recipes[profName] = { hash = hash, count = #list, updated = time(), list = list, scanned = scanned }
     Recipes.InvalidateIndex()
     return true
 end
 
-function Recipes.StoreSerialized(rec, profName, payload, hash)
+function Recipes.StoreSerialized(rec, profName, payload, hash, scanned)
     if Recipes.Hash(payload) ~= hash then return false end
     local list = Recipes.Deserialize(payload)
     rec.recipes = rec.recipes or {}
-    rec.recipes[profName] = { hash = hash, count = #list, updated = time(), list = list }
+    rec.recipes[profName] = { hash = hash, count = #list, updated = time(), list = list, scanned = scanned }
     Recipes.InvalidateIndex()
     return true
 end
@@ -193,8 +202,8 @@ end
 
 function Recipes.GetIndex()
     if index then return index end
-    index = { list = {}, byItem = {}, byKey = {} }
-    local byKey = index.byKey
+    index = { list = {}, byItem = {}, byKey = {}, newest = {} }
+    local byKey, newest = index.byKey, index.newest
     for name, m in KR.DB:IterateMembers() do
         for prof, data in pairs(m.recipes or {}) do
             for _, r in ipairs(data.list or {}) do
@@ -207,6 +216,10 @@ function Recipes.GetIndex()
                     if r.itemID and not index.byItem[r.itemID] then index.byItem[r.itemID] = e end
                 end
                 e.crafters[#e.crafters + 1] = name
+                local seen = r.itemID and newest[r.itemID]
+                if r.itemID and data.scanned and not (seen and seen.scanned >= data.scanned) then
+                    newest[r.itemID] = { recipe = r, scanned = data.scanned, by = name }
+                end
             end
         end
     end

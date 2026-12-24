@@ -10,6 +10,9 @@ local PROFILE_COOLDOWN = 15
 local REQUEST_COOLDOWN = 30
 local RECIPE_COOLDOWN = 30
 local BUFFER_TIMEOUT = 120
+local FUTURE = 3600
+local DAY = 86400
+local Now = GetServerTime or time
 
 local UPDATE_URL = "https://github.com/grimscar/KorkronRoster"
 
@@ -51,7 +54,7 @@ end
 
 local function ManifestSignature(p)
     local parts = {}
-    for prof, data in pairs(p.recipes) do parts[#parts + 1] = prof .. data.hash end
+    for prof, data in pairs(p.recipes) do parts[#parts + 1] = prof .. data.hash .. math.floor((data.scanned or 0) / DAY) end
     table.sort(parts)
     return table.concat(parts)
 end
@@ -60,7 +63,7 @@ function Sync:SendManifest()
     local p = KR.DB:GetProfile()
     for prof, data in pairs(p.recipes) do
         if data.hash and (data.count or 0) > 0 then
-            Comm:Send(table.concat({ "M", Clean(prof), data.hash, data.count }, "^"), "NORMAL")
+            Comm:Send(table.concat({ "M", Clean(prof), data.hash, data.count, data.scanned or "" }, "^"), "NORMAL")
         end
     end
     lastManifestSig = ManifestSignature(p)
@@ -237,12 +240,20 @@ Comm:RegisterHandler("Q", function(name, msg)
     end)
 end)
 
+local pendingScanned = {}
+
 Comm:RegisterHandler("M", function(name, msg)
-    local _, prof, hash, count = strsplit("^", msg)
+    local _, prof, hash, count, scanned = strsplit("^", msg)
     if not prof or prof == "" or not hash or Num(count) <= 0 then return end
+    scanned = tonumber(scanned)
+    if scanned and scanned > Now() + FUTURE then scanned = nil end
     local m = KR.DB:GetMember(name, true)
-    local have = m and m.recipes[prof]
-    if m and not (have and have.hash == hash) then
+    if not m then return end
+    local have = m.recipes[prof]
+    if have and have.hash == hash then
+        if Recipes.SetScanned(m, prof, scanned) then KR:Fire("DATA_UPDATED") end
+    else
+        pendingScanned[name .. "\001" .. prof] = { hash = hash, scanned = scanned }
         QueueFetch(name, prof, hash)
     end
 end)
@@ -288,7 +299,12 @@ Comm:RegisterHandler("R", function(name, msg)
     if buf.got < n then return end
 
     buffers[key] = nil
-    if Recipes.StoreSerialized(m, prof, table.concat(buf.parts, "", 1, n), hash) then
+    local pending = pendingScanned[key]
+    local scanned
+    if pending and pending.hash == hash then
+        scanned, pendingScanned[key] = pending.scanned, nil
+    end
+    if Recipes.StoreSerialized(m, prof, table.concat(buf.parts, "", 1, n), hash, scanned) then
         KR:Debug("Received %s's %s recipes (%s).", name, prof, m.recipes[prof].count)
         KR:Fire("DATA_UPDATED")
     else

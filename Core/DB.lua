@@ -25,6 +25,7 @@ local DEFAULT_SETTINGS = {
     pvpView = "standings",
     pvpBG = "all",
     pvpPeriod = "all",
+    buyParts = {},
 }
 
 local function ApplyDefaults(target, defaults)

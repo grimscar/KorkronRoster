@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.16.0
+- **Recipes keep up with the game by themselves.** When a patch changes a raid consumable's recipe, the first guildmate running Kor'kron Roster who opens that profession window brings the new recipe to everyone's Consumables views, gather lists and Craft prices, without waiting for a new version of the addon. Hover a **Craft** price to see whose profession window it came from. A material the addon didn't know yet shows on the gather list too.
+- **Buy a part ready-made instead of gathering its materials.** On a gather list, click a part's **Where from** (Stonescale Oil, say): it's bought instead, with its price and cost, and its materials (Stonescale Eels and Leaded Vials) leave the list. Hover it to compare buying one with crafting it, and click again to craft it. Your choice counts on every gather list and in the Craft prices.
+- The built-in recipes are from the game version of December 22 (nothing in them changed).
+
 ## 2.15.0
 - **Prices for raid consumables**, on the Guild Bank tab's Consumables and Gather list views and in My Consumables:
   - **Buy** is what one costs at the auction house, and **Craft** is what its raw materials cost. The cheaper of the two shows in green. Hover Craft to see each material for one and its price.

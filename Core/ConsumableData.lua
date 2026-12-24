@@ -1,7 +1,8 @@
 local _, KR = ...
 
 KR.ConsumableData = {
-    build = "1.60.1.71427",
+    build = "1.60.1.71619",
+    stamp = 1798077224,
     categories = { "Flask", "Elixir", "Potion", "Rune cooldown", "Food", "Alcohol", "Blasted Lands", "Weapon stone or oil", "Rogue poison", "Scroll", "Explosive", "First aid and other", "Ammo" },
     consumables = {
         { id = 13510, name = "Flask of the Titans", cat = 1, by = "Alchemy", makes = 1, takes = { { 8846, 20 }, { 13423, 6 }, { 13468, 1 }, { 8925, 1 } }, uses = "Warrior: Protection; Paladin: Protection; Hunters; Rogues; Druid: Feral" },

@@ -15,8 +15,18 @@ local SHOW = {
     { key = "short", label = "Short" },
 }
 
+local NEWER_RECIPE = "In a guild crafter's newer recipe"
+
 local filter = { search = "", show = "all" }
 local controls
+
+local nameOf = {}
+for _, m in ipairs(Data.materials) do nameOf[m.id] = m.name end
+for _, p in ipairs(Data.parts) do nameOf[p.id] = p.name end
+
+local function ItemName(id)
+    return nameOf[id] or KR.Recipes.ItemInfo(id) or ("Item " .. id)
+end
 
 local function Lower(s)
     return string.lower(s or "")
@@ -195,21 +205,43 @@ local function Count(n)
     return (string.gsub(string.format("%.2f", n), "%.?0+$", ""))
 end
 
+local function InListOrder(materials)
+    local order, listed, others = {}, {}, {}
+    for _, m in ipairs(Data.materials) do
+        if materials[m.id] then order[#order + 1], listed[m.id] = m.id, true end
+    end
+    for _, p in ipairs(Data.parts) do
+        if materials[p.id] then order[#order + 1], listed[p.id] = p.id, true end
+    end
+    for id in pairs(materials) do
+        if not listed[id] then others[#others + 1] = id end
+    end
+    table.sort(others)
+    for _, id in ipairs(others) do order[#order + 1] = id end
+    return order
+end
+
 local function CraftTip(cell, r)
     local _, missing, materials = Prices.Craft(r.item)
     if not materials then return end
+    local order, bought = InListOrder(materials), false
+    for _, id in ipairs(order) do bought = bought or Consumables.BuyPart(id) end
     GameTooltip:SetOwner(cell, "ANCHOR_RIGHT")
     GameTooltip:AddLine("Craft one")
-    GameTooltip:AddLine("Its raw materials, at auction house and vendor prices:", 1, 1, 1, true)
-    for _, m in ipairs(Data.materials) do
-        local n = materials[m.id]
-        if n then
-            local price, kind = Prices.Of(m.id)
-            local cost = price and (Price(n * price) .. (kind == "vendor" and " |cff9d9d9d(vendor)|r" or "")) or NONE
-            GameTooltip:AddDoubleLine(Count(n) .. " " .. m.name, cost, 1, 1, 1, 1, 1, 1)
-        end
+    GameTooltip:AddLine(bought and "Its materials, with the parts you buy ready-made, at auction house and vendor prices:"
+        or "Its raw materials, at auction house and vendor prices:", 1, 1, 1, true)
+    for _, id in ipairs(order) do
+        local n = materials[id]
+        local price, kind = Prices.Of(id)
+        local cost = price and (Price(n * price) .. (kind == "vendor" and " |cff9d9d9d(vendor)|r" or "")) or NONE
+        GameTooltip:AddDoubleLine(Count(n) .. " " .. ItemName(id), cost, 1, 1, 1, 1, 1, 1)
     end
     if missing > 0 then GameTooltip:AddLine("No total while a material has no price.", 0.6, 0.6, 0.6, true) end
+    local recipe = Consumables.Recipe(r.item)
+    if recipe.scanned then
+        GameTooltip:AddLine("Recipe as " .. recipe.crafter .. "'s profession window showed it " .. KR.FormatAgo(recipe.scanned)
+            .. ", newer than the game data Roster came with.", 0.6, 0.6, 0.6, true)
+    end
     GameTooltip:Show()
 end
 
@@ -217,19 +249,41 @@ local function CraftValue(r)
     return (r.craft and r.craftMissing == 0) and r.craft or -1
 end
 
+local function Crafted(r)
+    return r.part and not r.p.buy
+end
+
 local function UnitPriceText(r)
-    if r.part then return "" end
+    if Crafted(r) then return "" end
     return r.price and Price(r.price) or NONE
 end
 
 local function CostText(r)
-    if r.part then return "" end
+    if Crafted(r) then return "" end
     if not r.price or r.p.short == 0 then return NONE end
     return Price(r.p.short * r.price)
 end
 
 local function UnitPriceTip(cell, r)
-    if not r.part then PriceTip(cell, "Price of one", r.item) end
+    if not Crafted(r) then PriceTip(cell, "Price of one", r.item) end
+end
+
+local function WhereClick(r)
+    if r.part then Consumables.SetBuyPart(r.item, not r.p.buy) end
+end
+
+local function WhereTip(cell, r)
+    if not r.part then return end
+    local buy = Prices.Of(r.item)
+    local craft, missing = Prices.Craft(r.item)
+    GameTooltip:SetOwner(cell, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(r.name)
+    GameTooltip:AddLine(r.p.buy and "Bought ready-made: its materials are left off this list."
+        or "Crafted first: its materials are on this list.", 1, 1, 1, true)
+    GameTooltip:AddDoubleLine("Buy one", buy and Price(buy) or NONE, 1, 1, 1, 1, 1, 1)
+    GameTooltip:AddDoubleLine("Craft one", missing == 0 and Price(craft) or NONE, 1, 1, 1, 1, 1, 1)
+    GameTooltip:AddLine(r.p.buy and "Click to craft it from its materials" or "Click to buy it ready-made", 0, 1, 0)
+    GameTooltip:Show()
 end
 
 local function TotalText(total)
@@ -255,6 +309,7 @@ View.Number, View.NameText, View.ItemClick, View.EditBoxOf = Number, NameText, I
 View.CraftersText, View.CraftersTip, View.CraftsTip = CraftersText, CraftersTip, CraftsTip
 View.Priced, View.BuyText, View.CraftText, View.BuyTip, View.CraftTip = Priced, BuyText, CraftText, BuyTip, CraftTip
 View.UnitPriceText, View.CostText, View.UnitPriceTip = UnitPriceText, CostText, UnitPriceTip
+View.WhereTip, View.WhereClick = WhereTip, WhereClick
 
 View.CONSUMABLES = {
     key = "consumables", label = "Consumables", width = 96, everyone = true, panel = View, sort = { key = "cat", asc = true },
@@ -292,7 +347,7 @@ View.GATHER = {
                 GameTooltip:Show()
             end },
         { id = "what", title = "Where from", width = 230, asc = true, value = function(r) return r.order end,
-            text = function(r) return "|cffcfc5b4" .. r.what .. "|r" end },
+            text = function(r) return "|cffcfc5b4" .. r.what .. "|r" end, tip = WhereTip, click = WhereClick },
         { id = "need", title = "Needed", width = 70, align = "CENTER", value = function(r) return r.p.need end,
             text = function(r) return Number(r.p.need) end },
         { id = "have", title = "In bank", width = 70, align = "CENTER", value = function(r) return r.p.have end,
@@ -335,9 +390,19 @@ function View.GatherRows(plan, search)
     for i, m in ipairs(Data.materials) do
         Add({ item = m.id, name = m.name, what = m.source, p = plan.materials[m.id], order = i, price = Prices.Of(m.id) })
     end
+    local extras = {}
+    for id, p in pairs(plan.materials) do
+        if p.extra then extras[#extras + 1] = id end
+    end
+    table.sort(extras)
+    for i, id in ipairs(extras) do
+        Add({ item = id, name = ItemName(id), what = NEWER_RECIPE, p = plan.materials[id], order = #Data.materials + i,
+            price = Prices.Of(id) })
+    end
     for i, part in ipairs(Data.parts) do
-        Add({ item = part.id, name = part.name, what = "Craft first: " .. part.by, part = part, p = plan.parts[part.id],
-            order = #Data.materials + i })
+        local p = plan.parts[part.id]
+        Add({ item = part.id, name = part.name, what = p.buy and "Buy ready-made" or ("Craft first: " .. part.by), part = part,
+            p = p, order = #Data.materials + #extras + i, price = p.buy and Prices.Of(part.id) or nil })
     end
     return rows
 end
@@ -369,6 +434,7 @@ function View.GatherSummary(plan)
         if p.short > 0 then kinds, items = kinds + 1, items + p.short end
     end
     for _, p in pairs(plan.parts) do
+        if p.buy and p.short > 0 then kinds, items = kinds + 1, items + p.short end
         if p.crafts > 0 then parts = parts + 1 end
     end
     local text = string.format("To gather or buy: %d %s, %d in all  |  to craft first: %d %s", kinds,
@@ -400,6 +466,7 @@ local function SummaryTip(owner, view)
             .. "them.", 1, 1, 1, true)
         GameTooltip:AddLine("Price is one material at the auction house (Auctionator's prices) or a vendor; Cost is "
             .. "what's still needed at that price.", 1, 1, 1, true)
+        GameTooltip:AddLine("Click a part's Where from to buy it ready-made instead of its materials.", 1, 1, 1, true)
     else
         GameTooltip:AddLine("Raid consumables")
         GameTooltip:AddLine("In bank counts the guild bank as the Stock view shows it; Short is the target less what's in "
@@ -408,7 +475,8 @@ local function SummaryTip(owner, view)
             .. "made from its raw materials, at auction house and vendor prices. The cheaper of the two is green.",
             1, 1, 1, true)
     end
-    GameTooltip:AddLine("Recipes from the game's own data (build " .. Data.build .. ").", 0.6, 0.6, 0.6, true)
+    GameTooltip:AddLine("Recipes from the game's own data (build " .. Data.build .. "), unless a guild crafter's "
+        .. "profession window has shown a newer one since.", 0.6, 0.6, 0.6, true)
     GameTooltip:Show()
 end
 
